@@ -10,33 +10,102 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PropostasRouteImport } from './routes/propostas'
+import { Route as HubIndexRouteImport } from './routes/hub.index'
+import { Route as HubBibliotecaRouteImport } from './routes/hub.biblioteca'
+import { Route as ProfessoresIndexRouteImport } from './routes/professores.index'
+import { Route as ProfessoresIdRouteImport } from './routes/professores.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PropostasRoute = PropostasRouteImport.update({
+  id: '/propostas',
+  path: '/propostas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HubIndexRoute = HubIndexRouteImport.update({
+  id: '/hub/',
+  path: '/hub/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HubBibliotecaRoute = HubBibliotecaRouteImport.update({
+  id: '/hub/biblioteca',
+  path: '/hub/biblioteca',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfessoresIndexRoute = ProfessoresIndexRouteImport.update({
+  id: '/professores/',
+  path: '/professores/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfessoresIdRoute = ProfessoresIdRouteImport.update({
+  id: '/professores/$id',
+  path: '/professores/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/propostas': typeof PropostasRoute
+  '/hub/biblioteca': typeof HubBibliotecaRoute
+  '/professores/$id': typeof ProfessoresIdRoute
+  '/hub/': typeof HubIndexRoute
+  '/professores/': typeof ProfessoresIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/propostas': typeof PropostasRoute
+  '/hub/biblioteca': typeof HubBibliotecaRoute
+  '/professores/$id': typeof ProfessoresIdRoute
+  '/hub': typeof HubIndexRoute
+  '/professores': typeof ProfessoresIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/propostas': typeof PropostasRoute
+  '/hub/biblioteca': typeof HubBibliotecaRoute
+  '/professores/$id': typeof ProfessoresIdRoute
+  '/hub/': typeof HubIndexRoute
+  '/professores/': typeof ProfessoresIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/propostas'
+    | '/hub/biblioteca'
+    | '/professores/$id'
+    | '/hub/'
+    | '/professores/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/propostas'
+    | '/hub/biblioteca'
+    | '/professores/$id'
+    | '/hub'
+    | '/professores'
+  id:
+    | '__root__'
+    | '/'
+    | '/propostas'
+    | '/hub/biblioteca'
+    | '/professores/$id'
+    | '/hub/'
+    | '/professores/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PropostasRoute: typeof PropostasRoute
+  HubBibliotecaRoute: typeof HubBibliotecaRoute
+  ProfessoresIdRoute: typeof ProfessoresIdRoute
+  HubIndexRoute: typeof HubIndexRoute
+  ProfessoresIndexRoute: typeof ProfessoresIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +117,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/propostas': {
+      id: '/propostas'
+      path: '/propostas'
+      fullPath: '/propostas'
+      preLoaderRoute: typeof PropostasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hub/': {
+      id: '/hub/'
+      path: '/hub'
+      fullPath: '/hub/'
+      preLoaderRoute: typeof HubIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hub/biblioteca': {
+      id: '/hub/biblioteca'
+      path: '/hub/biblioteca'
+      fullPath: '/hub/biblioteca'
+      preLoaderRoute: typeof HubBibliotecaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/professores/': {
+      id: '/professores/'
+      path: '/professores'
+      fullPath: '/professores/'
+      preLoaderRoute: typeof ProfessoresIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/professores/$id': {
+      id: '/professores/$id'
+      path: '/professores/$id'
+      fullPath: '/professores/$id'
+      preLoaderRoute: typeof ProfessoresIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PropostasRoute: PropostasRoute,
+  HubBibliotecaRoute: HubBibliotecaRoute,
+  ProfessoresIdRoute: ProfessoresIdRoute,
+  HubIndexRoute: HubIndexRoute,
+  ProfessoresIndexRoute: ProfessoresIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
