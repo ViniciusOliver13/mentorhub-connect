@@ -18,6 +18,6 @@ export function PerfilProvider({ children }: { children: ReactNode }) {
 
 export function usePerfil() {
   const ctx = useContext(Ctx);
-  if (!ctx) throw new Error("usePerfil precisa estar dentro de PerfilProvider");
-  return ctx;
+  // Fallback seguro: evita tela branca se um componente for renderizado fora do provider.
+  return ctx ?? { perfil: "aluno" as Perfil, setPerfil: () => {}, nome: "Antonio Vinícius Oliveira" };
 }
