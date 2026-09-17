@@ -1,8 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { BookMarked, CalendarClock, GraduationCap, Library, Users } from "lucide-react";
+import { CalendarClock, GraduationCap, Library, Users } from "lucide-react";
 import { usePerfil } from "@/lib/perfil";
 import type { Perfil } from "@/data/academihub";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -64,7 +65,7 @@ function Entrada() {
         <div className="paper-grid pointer-events-none absolute inset-0 opacity-10" />
         <div className="relative">
           <div className="flex items-center gap-2">
-            <BookMarked className="size-5" />
+            <BrandLogo className="size-10" />
             <span className="font-display text-xl font-semibold">AcademiHub</span>
           </div>
           <h1 className="mt-16 max-w-md font-display text-4xl leading-tight font-semibold">
@@ -92,9 +93,7 @@ function Entrada() {
         <div className="w-full max-w-md">
           <div className="mb-8 lg:hidden">
             <div className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-sm bg-primary text-primary-foreground">
-                <BookMarked className="size-4" />
-              </span>
+              <BrandLogo className="size-9" />
               <span className="font-display text-lg font-semibold">AcademiHub</span>
             </div>
           </div>

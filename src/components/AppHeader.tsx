@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { BookMarked, GraduationCap } from "lucide-react";
+import { GraduationCap } from "lucide-react";
 import { usePerfil } from "@/lib/perfil";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/BrandLogo";
 import { cn } from "@/lib/utils";
 
 const links = [
@@ -18,9 +19,7 @@ export function AppHeader() {
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
         <Link to="/" className="flex items-center gap-2">
-          <span className="flex size-8 items-center justify-center rounded-sm bg-primary text-primary-foreground">
-            <BookMarked className="size-4" />
-          </span>
+          <BrandLogo className="size-8" />
           <span className="font-display text-lg font-semibold tracking-tight">AcademiHub</span>
         </Link>
 
