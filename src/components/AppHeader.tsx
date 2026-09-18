@@ -9,7 +9,6 @@ const links = [
   { to: "/hub", label: "Hub" },
   { to: "/professores", label: "Professores" },
   { to: "/propostas", label: "Propostas" },
-  { to: "/hub/biblioteca", label: "Biblioteca" },
 ] as const;
 
 export function AppHeader() {
