@@ -141,7 +141,7 @@ function HubDashboard() {
                 </Link>
               </Button>
               <Button asChild variant="outline" size="sm" className="w-full justify-start">
-                <Link to="/hub/biblioteca" hash="feedback">
+                <Link to="/hub/feedback">
                   <MessageSquare className="size-4" /> Feedback da entrega
                 </Link>
               </Button>
