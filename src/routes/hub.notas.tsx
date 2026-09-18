@@ -24,12 +24,20 @@ export const Route = createFileRoute("/hub/notas")({
   component: BlocoDeNotas,
 });
 
+const NOTA_VAZIA: Nota = {
+  id: "vazia",
+  titulo: "",
+  conteudo: "",
+  autor: "",
+  atualizadoEm: "agora",
+};
+
 function BlocoDeNotas() {
   const { nome } = usePerfil();
   const [notas, setNotas] = useState<Nota[]>(notasIniciais);
-  const [ativa, setAtiva] = useState(notasIniciais[0].id);
+  const [ativa, setAtiva] = useState(notasIniciais[0]?.id ?? "vazia");
 
-  const nota = notas.find((n) => n.id === ativa) ?? notas[0];
+  const nota = notas.find((n) => n.id === ativa) ?? notas[0] ?? NOTA_VAZIA;
 
   const palavras = useMemo(
     () => nota.conteudo.trim().split(/\s+/).filter(Boolean).length,
