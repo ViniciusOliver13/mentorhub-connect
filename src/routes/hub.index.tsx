@@ -132,22 +132,6 @@ function HubDashboard() {
         </Card>
 
         <aside className="space-y-4">
-          <Card>
-            <CardContent className="p-6">
-              <h2 className="font-display text-lg">Atividades recentes</h2>
-              <ul className="mt-4 space-y-4">
-                {atividades.map((a) => (
-                  <li key={a.id} className="text-sm">
-                    <p>
-                      <span className="font-medium">{a.autor}</span>{" "}
-                      <span className="text-muted-foreground">{a.acao}</span>
-                    </p>
-                    <p className="text-xs text-muted-foreground">{a.quando}</p>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
           <Card className="bg-secondary/40">
             <CardContent className="space-y-3 p-6">
               <h2 className="font-display text-lg">Atalhos</h2>
@@ -164,6 +148,22 @@ function HubDashboard() {
               <Button asChild variant="outline" size="sm" className="w-full justify-start">
                 <Link to="/propostas">Painel de propostas</Link>
               </Button>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-6">
+              <h2 className="font-display text-lg">Atividades recentes</h2>
+              <ul className="mt-4 space-y-4">
+                {atividades.map((a) => (
+                  <li key={a.id} className="text-sm">
+                    <p>
+                      <span className="font-medium">{a.autor}</span>{" "}
+                      <span className="text-muted-foreground">{a.acao}</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground">{a.quando}</p>
+                  </li>
+                ))}
+              </ul>
             </CardContent>
           </Card>
         </aside>
