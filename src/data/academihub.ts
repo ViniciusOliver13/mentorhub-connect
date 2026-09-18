@@ -418,3 +418,38 @@ export const entrega = {
   paginas: 16,
   estado: "Em revisão",
 };
+
+export type Nota = {
+  id: string;
+  titulo: string;
+  conteudo: string;
+  autor: string;
+  atualizadoEm: string;
+};
+
+export const notasIniciais: Nota[] = [
+  {
+    id: "n1",
+    titulo: "Ideias para a metodologia",
+    autor: "Antonio Vinícius Oliveira",
+    atualizadoEm: "hoje, 16:40",
+    conteudo:
+      "Corpus: 480 resumos de TCC do curso, coletados entre 2019 e 2025.\n\nPré-processamento\n- remover identificação de autor e orientador\n- normalizar acentuação e caixa\n- descartar resumos com menos de 80 palavras\n\nAvaliação\nComparar a nota automática com a nota de dois avaliadores humanos. Medir concordância com kappa de Cohen e discutir os casos em que o modelo e os avaliadores discordam por mais de um ponto.\n\nDúvida para a próxima reunião: vale usar rubrica analítica por critério (clareza, método, resultado) em vez de nota única?",
+  },
+  {
+    id: "n2",
+    titulo: "Dúvidas da reunião de 12/09",
+    autor: "Profa. Dra. Ana Ribeiro",
+    atualizadoEm: "12/09, 10:05",
+    conteudo:
+      "Pontos que combinamos na reunião:\n\n1. A revisão bibliográfica precisa separar rubrica analítica de rubrica holística. Hoje os dois conceitos aparecem misturados na seção 2.1.\n2. Descrever a anonimização do corpus de forma explícita — isso é cobrado na qualificação.\n3. Escolher um baseline simples (TF-IDF + regressão) antes de partir para modelos maiores. Sem baseline não há como defender o ganho.\n\nPróxima entrega: versão 3 da revisão até quinta.",
+  },
+  {
+    id: "n3",
+    titulo: "Trechos úteis dos PDFs",
+    autor: "Antonio Vinícius Oliveira",
+    atualizadoEm: "09/09, 21:18",
+    conteudo:
+      "Fernandes & Prado (2023), p. 12\n\"A rubrica analítica permite diagnóstico por critério, enquanto a holística favorece rapidez de correção em larga escala.\"\n\nLima (2022), p. 5\nRelata concordância de 0,71 (kappa) entre avaliação automática e humana em textos acadêmicos curtos em português.\n\nSouza et al. (2024), p. 30\nAlerta sobre viés de comprimento: modelos tendem a premiar textos maiores. Precisamos controlar isso na análise.",
+  },
+];
