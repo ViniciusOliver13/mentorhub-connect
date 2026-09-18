@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertTriangle, CalendarClock, FileText, MessageSquare } from "lucide-react";
+import { AlertTriangle, CalendarClock, FileText, MessageSquare, NotebookPen } from "lucide-react";
 import { PageShell } from "@/components/AppHeader";
 import { EtapaBadge } from "@/components/EstadoBadge";
 import { atividades, entrega, etapas, referencias } from "@/data/academihub";
@@ -143,6 +143,11 @@ function HubDashboard() {
               <Button asChild variant="outline" size="sm" className="w-full justify-start">
                 <Link to="/hub/feedback">
                   <MessageSquare className="size-4" /> Feedback da entrega
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="w-full justify-start">
+                <Link to="/hub/notas">
+                  <NotebookPen className="size-4" /> Bloco de notas
                 </Link>
               </Button>
               <Button asChild variant="outline" size="sm" className="w-full justify-start">
