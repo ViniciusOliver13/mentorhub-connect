@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertTriangle, ArrowRight, CalendarClock, FileText, MessageSquare } from "lucide-react";
+import { AlertTriangle, CalendarClock, FileText, MessageSquare } from "lucide-react";
 import { PageShell } from "@/components/AppHeader";
 import { EtapaBadge } from "@/components/EstadoBadge";
 import { atividades, entrega, etapas, referencias } from "@/data/academihub";
