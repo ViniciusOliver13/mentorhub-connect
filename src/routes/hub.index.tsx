@@ -43,14 +43,7 @@ function HubDashboard() {
           ? "Orientação com a Profa. Dra. Ana Ribeiro · Ciência da Computação, 7º semestre"
           : "Orientando: Antonio Vinícius Oliveira · Ciência da Computação, 7º semestre"
       }
-      acao={
-        <Button asChild variant="outline" size="sm">
-          <Link to="/hub/biblioteca">
-            Biblioteca e feedback <ArrowRight className="size-4" />
-          </Link>
-        </Button>
-      }
-    >
+      >
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="p-5">
