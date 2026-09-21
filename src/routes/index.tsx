@@ -68,7 +68,7 @@ function Entrada() {
             <BrandLogo className="size-10" />
             <span className="font-display text-xl font-semibold">AcademiHub</span>
           </div>
-          <h1 className="mt-16 max-w-md font-display text-4xl leading-tight font-semibold">
+          <h1 className="mt-16 max-w-md font-display text-4xl leading-[1.1] font-bold md:text-5xl">
             A orientação acadêmica deixa de viver espalhada em e-mails e conversas soltas.
           </h1>
           <p className="mt-4 max-w-md text-sm text-primary-foreground/75">
