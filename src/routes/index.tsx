@@ -1,14 +1,24 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
 import { CalendarClock, GraduationCap, Library, Users } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useState } from "react";
 import { usePerfil } from "@/lib/perfil";
 import type { Perfil } from "@/data/academihub";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -49,6 +59,36 @@ const destaques = [
   },
 ];
 
+// ── Schemas ────────────────────────────────────────────────────────────────
+
+const schemaLogin = z.object({
+  email: z
+    .string()
+    .min(1, "Informe o e-mail.")
+    .email("E-mail inválido. Use o formato nome@universidade.br."),
+  senha: z.string().min(6, "A senha deve ter pelo menos 6 caracteres."),
+});
+
+const schemaCadastro = z
+  .object({
+    nome: z.string().min(3, "Informe seu nome completo (mínimo 3 caracteres)."),
+    email: z
+      .string()
+      .min(1, "Informe o e-mail.")
+      .email("E-mail inválido. Use o formato nome@universidade.br."),
+    senha: z.string().min(8, "A senha deve ter pelo menos 8 caracteres."),
+    confirmarSenha: z.string().min(1, "Confirme sua senha."),
+  })
+  .refine((d) => d.senha === d.confirmarSenha, {
+    message: "As senhas não coincidem.",
+    path: ["confirmarSenha"],
+  });
+
+type LoginForm = z.infer<typeof schemaLogin>;
+type CadastroForm = z.infer<typeof schemaCadastro>;
+
+// ── Componente principal ───────────────────────────────────────────────────
+
 function Entrada() {
   const navigate = useNavigate();
   const { setPerfil } = usePerfil();
@@ -59,8 +99,32 @@ function Entrada() {
     navigate({ to: p === "aluno" ? "/hub" : "/propostas" });
   }
 
+  // ── Formulário de Login ──────────────────────────────────────────────────
+  const formLogin = useForm<LoginForm>({
+    resolver: zodResolver(schemaLogin),
+    defaultValues: { email: "", senha: "" },
+  });
+
+  function onLogin(data: LoginForm) {
+    // Protótipo: qualquer credencial válida é aceita.
+    void data;
+    entrar("aluno");
+  }
+
+  // ── Formulário de Cadastro ───────────────────────────────────────────────
+  const formCadastro = useForm<CadastroForm>({
+    resolver: zodResolver(schemaCadastro),
+    defaultValues: { nome: "", email: "", senha: "", confirmarSenha: "" },
+  });
+
+  function onCadastro(data: CadastroForm) {
+    void data;
+    entrar(perfilEscolhido);
+  }
+
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
+      {/* ── Painel lateral ────────────────────────────────────────────── */}
       <section className="relative hidden flex-col justify-between bg-primary p-12 text-primary-foreground lg:flex">
         <div className="paper-grid pointer-events-none absolute inset-0 opacity-10" />
         <div className="relative">
@@ -89,6 +153,7 @@ function Entrada() {
         </ul>
       </section>
 
+      {/* ── Formulários ───────────────────────────────────────────────── */}
       <section className="flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-md">
           <div className="mb-8 lg:hidden">
@@ -100,7 +165,7 @@ function Entrada() {
 
           <h2 className="font-display text-2xl font-semibold">Acessar a plataforma</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Protótipo de demonstração: qualquer dado é aceito.
+            Protótipo de demonstração: qualquer dado válido é aceito.
           </p>
 
           <Tabs defaultValue="entrar" className="mt-6">
@@ -113,87 +178,171 @@ function Entrada() {
               </TabsTrigger>
             </TabsList>
 
+            {/* ── Login ─────────────────────────────────────────────── */}
             <TabsContent value="entrar" className="mt-6">
-              <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  entrar("aluno");
-                }}
-              >
-                <div className="space-y-2">
-                  <Label htmlFor="email">E-mail institucional</Label>
-                  <Input id="email" type="email" required placeholder="nome@universidade.br" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="senha">Senha</Label>
-                  <Input id="senha" type="password" required placeholder="••••••••" />
-                </div>
-                <Button type="submit" className="w-full">
-                  Entrar
-                </Button>
-                <button
-                  type="button"
-                  onClick={() => entrar("professor")}
-                  className="w-full text-center text-xs text-muted-foreground underline-offset-4 hover:underline"
-                >
-                  Entrar como professor (demonstração)
-                </button>
-              </form>
+              <Form {...formLogin}>
+                <form onSubmit={formLogin.handleSubmit(onLogin)} className="space-y-4" noValidate>
+                  <FormField
+                    control={formLogin.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>E-mail institucional</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="email"
+                            placeholder="nome@universidade.br"
+                            autoComplete="email"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={formLogin.control}
+                    name="senha"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Senha</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="password"
+                            placeholder="••••••••"
+                            autoComplete="current-password"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <Button type="submit" className="w-full">
+                    Entrar
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => entrar("professor")}
+                    className="foco-visivel w-full text-center text-xs text-muted-foreground underline-offset-4 hover:underline"
+                  >
+                    Entrar como professor (demonstração)
+                  </button>
+                </form>
+              </Form>
             </TabsContent>
 
+            {/* ── Cadastro ──────────────────────────────────────────── */}
             <TabsContent value="cadastro" className="mt-6">
-              <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  entrar(perfilEscolhido);
-                }}
-              >
-                <div className="space-y-2">
-                  <Label>Você é</Label>
-                  <div className="grid grid-cols-2 gap-3">
-                    {(
-                      [
-                        { valor: "aluno", label: "Aluno", desc: "Busco orientação" },
-                        { valor: "professor", label: "Professor", desc: "Recebo propostas" },
-                      ] as const
-                    ).map((o) => (
-                      <button
-                        key={o.valor}
-                        type="button"
-                        onClick={() => setPerfilEscolhido(o.valor)}
-                        className={cn(
-                          "rounded-sm border p-3 text-left transition-colors",
-                          perfilEscolhido === o.valor
-                            ? "border-accent bg-accent/10"
-                            : "border-border hover:border-muted-foreground/40",
-                        )}
-                      >
-                        <span className="flex items-center gap-2 text-sm font-medium">
-                          <GraduationCap className="size-4" /> {o.label}
-                        </span>
-                        <span className="mt-1 block text-xs text-muted-foreground">{o.desc}</span>
-                      </button>
-                    ))}
+              <Form {...formCadastro}>
+                <form
+                  onSubmit={formCadastro.handleSubmit(onCadastro)}
+                  className="space-y-4"
+                  noValidate
+                >
+                  {/* Seletor de perfil */}
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium leading-none">Você é</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      {(
+                        [
+                          { valor: "aluno", label: "Aluno", desc: "Busco orientação" },
+                          { valor: "professor", label: "Professor", desc: "Recebo propostas" },
+                        ] as const
+                      ).map((o) => (
+                        <button
+                          key={o.valor}
+                          type="button"
+                          onClick={() => setPerfilEscolhido(o.valor)}
+                          aria-pressed={perfilEscolhido === o.valor}
+                          className={cn(
+                            "foco-visivel rounded-sm border p-3 text-left transition-colors",
+                            perfilEscolhido === o.valor
+                              ? "border-accent bg-accent/10"
+                              : "border-border hover:border-muted-foreground/40",
+                          )}
+                        >
+                          <span className="flex items-center gap-2 text-sm font-medium">
+                            <GraduationCap className="size-4" /> {o.label}
+                          </span>
+                          <span className="mt-1 block text-xs text-muted-foreground">{o.desc}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="nome">Nome completo</Label>
-                  <Input id="nome" required placeholder="Seu nome" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email-cad">E-mail institucional</Label>
-                  <Input id="email-cad" type="email" required placeholder="nome@universidade.br" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="senha-cad">Senha</Label>
-                  <Input id="senha-cad" type="password" required placeholder="Mínimo de 8 caracteres" />
-                </div>
-                <Button type="submit" className="w-full">
-                  Criar conta
-                </Button>
-              </form>
+
+                  <FormField
+                    control={formCadastro.control}
+                    name="nome"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nome completo</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Seu nome" autoComplete="name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={formCadastro.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>E-mail institucional</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="email"
+                            placeholder="nome@universidade.br"
+                            autoComplete="email"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={formCadastro.control}
+                    name="senha"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Senha</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="password"
+                            placeholder="Mínimo de 8 caracteres"
+                            autoComplete="new-password"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={formCadastro.control}
+                    name="confirmarSenha"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Confirmar senha</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="password"
+                            placeholder="Repita a senha"
+                            autoComplete="new-password"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <Button type="submit" className="w-full">
+                    Criar conta
+                  </Button>
+                </form>
+              </Form>
             </TabsContent>
           </Tabs>
 

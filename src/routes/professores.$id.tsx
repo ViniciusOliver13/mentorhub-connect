@@ -1,5 +1,8 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { ArrowLeft, CalendarClock, CheckCircle2, Users } from "lucide-react";
 import { PageShell } from "@/components/AppHeader";
 import { professores } from "@/data/academihub";
@@ -14,9 +17,32 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+
+// ── Schema ─────────────────────────────────────────────────────────────────
+
+const schemaProposta = z.object({
+  tema: z
+    .string()
+    .min(10, "Descreva o tema com pelo menos 10 caracteres.")
+    .max(120, "Máximo de 120 caracteres."),
+  resumo: z
+    .string()
+    .min(30, "Escreva um resumo com pelo menos 30 caracteres.")
+    .max(600, "Máximo de 600 caracteres."),
+  mensagem: z.string().max(400, "Máximo de 400 caracteres.").optional(),
+});
+
+type PropostaForm = z.infer<typeof schemaProposta>;
 
 export const Route = createFileRoute("/professores/$id")({
   loader: ({ params }) => {
@@ -27,7 +53,10 @@ export const Route = createFileRoute("/professores/$id")({
   head: ({ loaderData }) => {
     if (!loaderData) {
       return {
-        meta: [{ title: "Orientador indisponível — AcademiHub" }, { name: "robots", content: "noindex" }],
+        meta: [
+          { title: "Orientador indisponível — AcademiHub" },
+          { name: "robots", content: "noindex" },
+        ],
       };
     }
     const { professor } = loaderData;
@@ -61,6 +90,24 @@ function PerfilProfessor() {
   const [aberto, setAberto] = useState(false);
   const [enviada, setEnviada] = useState(false);
 
+  const form = useForm<PropostaForm>({
+    resolver: zodResolver(schemaProposta),
+    defaultValues: { tema: "", resumo: "", mensagem: "" },
+  });
+
+  function onEnviar(data: PropostaForm) {
+    void data;
+    form.reset();
+    setAberto(false);
+    setEnviada(true);
+  }
+
+  // Limpa os erros ao fechar sem enviar
+  function onOpenChange(open: boolean) {
+    if (!open) form.clearErrors();
+    setAberto(open);
+  }
+
   return (
     <PageShell
       eyebrow={professor.area}
@@ -79,7 +126,9 @@ function PerfilProfessor() {
           <Card>
             <CardContent className="p-6">
               <h2 className="font-display text-xl">Linha de pesquisa</h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{professor.resumo}</p>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {professor.resumo}
+              </p>
               <div className="mt-4 flex flex-wrap gap-1.5">
                 {professor.linhas.map((l) => (
                   <span
@@ -139,7 +188,7 @@ function PerfilProfessor() {
                   </span>
                 </div>
               ) : (
-                <Dialog open={aberto} onOpenChange={setAberto}>
+                <Dialog open={aberto} onOpenChange={onOpenChange}>
                   <DialogTrigger asChild>
                     <Button className="w-full" disabled={professor.vagas === 0}>
                       Enviar proposta
@@ -152,38 +201,73 @@ function PerfilProfessor() {
                         Para {professor.titulo} {professor.nome} · {professor.area}
                       </DialogDescription>
                     </DialogHeader>
-                    <form
-                      className="space-y-4"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        setAberto(false);
-                        setEnviada(true);
-                      }}
-                    >
-                      <div className="space-y-2">
-                        <Label htmlFor="tema">Tema pretendido</Label>
-                        <Input id="tema" required placeholder="Ex.: avaliação automática de resumos" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="resumo">Resumo da proposta</Label>
-                        <Textarea
-                          id="resumo"
-                          required
-                          rows={4}
-                          placeholder="Pergunta de pesquisa, método pretendido e motivação."
+                    <Form {...form}>
+                      <form onSubmit={form.handleSubmit(onEnviar)} className="space-y-4" noValidate>
+                        <FormField
+                          control={form.control}
+                          name="tema"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Tema pretendido</FormLabel>
+                              <FormControl>
+                                <Input
+                                  placeholder="Ex.: avaliação automática de resumos"
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
                         />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="mensagem">Mensagem ao orientador</Label>
-                        <Textarea id="mensagem" rows={3} placeholder="Disponibilidade, experiência prévia..." />
-                      </div>
-                      <DialogFooter>
-                        <Button type="button" variant="outline" onClick={() => setAberto(false)}>
-                          Cancelar
-                        </Button>
-                        <Button type="submit">Enviar proposta</Button>
-                      </DialogFooter>
-                    </form>
+                        <FormField
+                          control={form.control}
+                          name="resumo"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Resumo da proposta</FormLabel>
+                              <FormControl>
+                                <Textarea
+                                  rows={4}
+                                  placeholder="Pergunta de pesquisa, método pretendido e motivação."
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="mensagem"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>
+                                Mensagem ao orientador{" "}
+                                <span className="text-muted-foreground">(opcional)</span>
+                              </FormLabel>
+                              <FormControl>
+                                <Textarea
+                                  rows={3}
+                                  placeholder="Disponibilidade, experiência prévia..."
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <DialogFooter>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => onOpenChange(false)}
+                          >
+                            Cancelar
+                          </Button>
+                          <Button type="submit">Enviar proposta</Button>
+                        </DialogFooter>
+                      </form>
+                    </Form>
                   </DialogContent>
                 </Dialog>
               )}
