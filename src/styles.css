@@ -72,7 +72,7 @@
   --secondary: oklch(0.945 0.016 88);
   --secondary-foreground: oklch(0.325 0.05 258);
   --muted: oklch(0.945 0.014 88);
-  --muted-foreground: oklch(0.52 0.028 258);
+  --muted-foreground: oklch(0.46 0.03 258);
   --accent: oklch(0.63 0.145 45);
   --accent-foreground: oklch(0.99 0.008 90);
   --destructive: oklch(0.545 0.19 25);
@@ -111,7 +111,7 @@
   --secondary: oklch(0.28 0.03 258);
   --secondary-foreground: oklch(0.945 0.012 88);
   --muted: oklch(0.28 0.03 258);
-  --muted-foreground: oklch(0.72 0.024 258);
+  --muted-foreground: oklch(0.78 0.024 258);
   --accent: oklch(0.68 0.14 48);
   --accent-foreground: oklch(0.2 0.028 258);
   --destructive: oklch(0.66 0.18 25);
@@ -208,4 +208,12 @@
     linear-gradient(to right, color-mix(in oklab, var(--color-border) 60%, transparent) 1px, transparent 1px),
     linear-gradient(to bottom, color-mix(in oklab, var(--color-border) 60%, transparent) 1px, transparent 1px);
   background-size: 28px 28px;
+}
+
+/* Anel de foco padronizado: 2px terracota com afastamento, visível em qualquer fundo. */
+@utility foco-visivel {
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
 }

@@ -28,7 +28,7 @@ export function AppHeader() {
               key={l.to}
               to={l.to}
               activeOptions={{ exact: l.to === "/hub" }}
-              className="rounded-sm px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground data-[status=active]:bg-secondary data-[status=active]:font-semibold data-[status=active]:text-foreground"
+              className="foco-visivel rounded-sm px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground data-[status=active]:bg-secondary data-[status=active]:font-semibold data-[status=active]:text-foreground"
             >
               {l.label}
             </Link>
@@ -41,8 +41,9 @@ export function AppHeader() {
               <button
                 key={p}
                 onClick={() => setPerfil(p)}
+                aria-pressed={perfil === p}
                 className={cn(
-                  "rounded-[3px] px-2.5 py-1 text-xs capitalize transition-colors",
+                  "foco-visivel rounded-[3px] px-3 py-2 text-xs font-medium capitalize transition-colors",
                   perfil === p
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -56,7 +57,13 @@ export function AppHeader() {
             <p className="text-xs font-medium">{nome}</p>
             <p className="text-[11px] text-muted-foreground capitalize">{perfil}</p>
           </div>
-          <Button asChild variant="ghost" size="icon" className="sm:hidden">
+          <Button
+            asChild
+            variant="ghost"
+            size="icon"
+            className="min-h-11 min-w-11 sm:hidden"
+            aria-label="Ir para Professores"
+          >
             <Link to="/professores">
               <GraduationCap className="size-4" />
             </Link>
@@ -81,7 +88,7 @@ export function PageShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       <AppHeader />
       <main className="mx-auto max-w-6xl px-4 py-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
