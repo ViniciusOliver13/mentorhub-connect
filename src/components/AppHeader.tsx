@@ -19,7 +19,7 @@ export function AppHeader() {
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
         <Link to="/" className="flex items-center gap-2">
           <BrandLogo className="size-8" />
-          <span className="font-display text-lg font-semibold tracking-tight">AcademiHub</span>
+          <span className="font-display text-lg font-bold tracking-tight">AcademiHub</span>
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">
@@ -28,7 +28,7 @@ export function AppHeader() {
               key={l.to}
               to={l.to}
               activeOptions={{ exact: l.to === "/hub" }}
-              className="rounded-sm px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground data-[status=active]:bg-secondary data-[status=active]:font-medium data-[status=active]:text-foreground"
+              className="rounded-sm px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground data-[status=active]:bg-secondary data-[status=active]:font-semibold data-[status=active]:text-foreground"
             >
               {l.label}
             </Link>
@@ -87,13 +87,13 @@ export function PageShell({
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
           <div>
             {eyebrow ? (
-              <p className="mb-1 text-xs font-medium tracking-[0.14em] text-accent uppercase">
+              <p className="mb-1.5 text-[11px] font-bold tracking-[0.16em] text-accent uppercase">
                 {eyebrow}
               </p>
             ) : null}
-            <h1 className="font-display text-3xl font-semibold">{titulo}</h1>
+            <h1 className="font-display">{titulo}</h1>
             {descricao ? (
-              <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{descricao}</p>
+              <p className="mt-2 max-w-2xl text-[15px] text-muted-foreground">{descricao}</p>
             ) : null}
           </div>
           {acao}
