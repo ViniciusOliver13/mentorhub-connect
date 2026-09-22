@@ -19,5 +19,7 @@ export function PerfilProvider({ children }: { children: ReactNode }) {
 export function usePerfil() {
   const ctx = useContext(Ctx);
   // Fallback seguro: evita tela branca se um componente for renderizado fora do provider.
-  return ctx ?? { perfil: "aluno" as Perfil, setPerfil: () => {}, nome: "Antonio Vinícius Oliveira" };
+  return (
+    ctx ?? { perfil: "aluno" as Perfil, setPerfil: () => {}, nome: "Antonio Vinícius Oliveira" }
+  );
 }

@@ -67,8 +67,9 @@ function BuscaProfessores() {
             <button
               key={a}
               onClick={() => setArea(a)}
+              aria-pressed={area === a}
               className={cn(
-                "rounded-full border px-3 py-1 text-xs transition-colors",
+                "foco-visivel rounded-full border px-3 py-1 text-xs transition-colors",
                 area === a
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border text-muted-foreground hover:text-foreground",
@@ -79,8 +80,9 @@ function BuscaProfessores() {
           ))}
           <button
             onClick={() => setSomenteVagas((v) => !v)}
+            aria-pressed={somenteVagas}
             className={cn(
-              "rounded-full border px-3 py-1 text-xs transition-colors",
+              "foco-visivel rounded-full border px-3 py-1 text-xs transition-colors",
               somenteVagas
                 ? "border-accent bg-accent text-accent-foreground"
                 : "border-border text-muted-foreground hover:text-foreground",

@@ -93,7 +93,11 @@ function Propostas() {
                       <Button size="sm" onClick={() => responder(p.id, "aceita")}>
                         <Check className="size-4" /> Aceitar
                       </Button>
-                      <Button size="sm" variant="outline" onClick={() => responder(p.id, "recusada")}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => responder(p.id, "recusada")}
+                      >
                         <X className="size-4" /> Recusar
                       </Button>
                     </div>

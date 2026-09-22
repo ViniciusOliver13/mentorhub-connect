@@ -4,6 +4,7 @@ import { ArrowLeft, Lock, Plus } from "lucide-react";
 import { notasIniciais, type Nota } from "@/data/academihub";
 import { usePerfil } from "@/lib/perfil";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/hub/notas")({
   head: () => ({
@@ -17,7 +18,8 @@ export const Route = createFileRoute("/hub/notas")({
       { property: "og:title", content: "Bloco de notas — AcademiHub" },
       {
         property: "og:description",
-        content: "Espaço de escrita amplo e privado, compartilhado apenas pela dupla da orientação.",
+        content:
+          "Espaço de escrita amplo e privado, compartilhado apenas pela dupla da orientação.",
       },
     ],
   }),
@@ -90,11 +92,11 @@ function BlocoDeNotas() {
                 <button
                   type="button"
                   onClick={() => setAtiva(n.id)}
-                  className={
-                    n.id === nota.id
-                      ? "w-full rounded-sm bg-secondary px-3 py-2 text-left"
-                      : "w-full rounded-sm px-3 py-2 text-left hover:bg-secondary/50"
-                  }
+                  aria-pressed={n.id === nota.id}
+                  className={cn(
+                    "foco-visivel w-full rounded-sm px-3 py-2 text-left transition-colors",
+                    n.id === nota.id ? "bg-secondary" : "hover:bg-secondary/50",
+                  )}
                 >
                   <span className="block truncate text-sm font-medium">
                     {n.titulo || "Nota sem título"}
@@ -112,9 +114,9 @@ function BlocoDeNotas() {
           <input
             value={nota.titulo}
             onChange={(e) => atualizar({ titulo: e.target.value })}
-            placeholder="Título da nota"
+            placeholder="Dê um título para esta nota"
             aria-label="Título da nota"
-            className="w-full border-0 bg-transparent font-display text-4xl leading-tight outline-none placeholder:text-muted-foreground/50"
+            className="foco-visivel w-full border-0 bg-transparent font-display text-4xl leading-tight outline-none placeholder:text-muted-foreground/50"
           />
           <p className="mt-2 text-xs text-muted-foreground">
             {nota.autor} · atualizada {nota.atualizadoEm} · {palavras}{" "}
@@ -123,9 +125,9 @@ function BlocoDeNotas() {
           <textarea
             value={nota.conteudo}
             onChange={(e) => atualizar({ conteudo: e.target.value })}
-            placeholder="Comece a escrever…"
+            placeholder="Escreva suas anotações sobre a pesquisa aqui..."
             aria-label="Conteúdo da nota"
-            className="mt-8 min-h-[60vh] w-full resize-none border-0 bg-transparent text-[1.0625rem] leading-[1.85] outline-none placeholder:text-muted-foreground/50"
+            className="foco-visivel mt-8 min-h-[60vh] w-full resize-none border-0 bg-transparent text-[1.0625rem] leading-[1.85] outline-none placeholder:text-muted-foreground/50"
           />
         </div>
       </div>

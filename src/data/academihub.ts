@@ -41,7 +41,11 @@ export const professores: Professor[] = [
       "Pesquisa modelos de linguagem aplicados à educação, com foco em avaliação automática de textos acadêmicos e vieses em sistemas de recomendação.",
     publicacoes: [
       { titulo: "Avaliação automática de resumos científicos", veiculo: "SBC Journal", ano: 2025 },
-      { titulo: "Vieses em recomendação acadêmica", veiculo: "Revista Brasileira de Informática", ano: 2024 },
+      {
+        titulo: "Vieses em recomendação acadêmica",
+        veiculo: "Revista Brasileira de Informática",
+        ano: 2024,
+      },
     ],
     iniciais: "AR",
   },
@@ -60,7 +64,11 @@ export const professores: Professor[] = [
       "Coordena laboratório de microgeração solar e trabalha com instrumentação de baixo custo para monitoramento de consumo em campus universitários.",
     publicacoes: [
       { titulo: "Microgeração solar em campi públicos", veiculo: "Energy Reports", ano: 2025 },
-      { titulo: "Sensores de baixo custo para consumo elétrico", veiculo: "IEEE LA Transactions", ano: 2023 },
+      {
+        titulo: "Sensores de baixo custo para consumo elétrico",
+        veiculo: "IEEE LA Transactions",
+        ano: 2023,
+      },
     ],
     iniciais: "CM",
   },
@@ -78,8 +86,16 @@ export const professores: Professor[] = [
     resumo:
       "Investiga itinerários terapêuticos na atenção primária e métodos qualitativos aplicados à avaliação de programas de saúde da família.",
     publicacoes: [
-      { titulo: "Itinerários terapêuticos na atenção básica", veiculo: "Cadernos de Saúde Pública", ano: 2026 },
-      { titulo: "Escuta qualificada e adesão ao tratamento", veiculo: "Revista de Saúde Coletiva", ano: 2024 },
+      {
+        titulo: "Itinerários terapêuticos na atenção básica",
+        veiculo: "Cadernos de Saúde Pública",
+        ano: 2026,
+      },
+      {
+        titulo: "Escuta qualificada e adesão ao tratamento",
+        veiculo: "Revista de Saúde Coletiva",
+        ano: 2024,
+      },
     ],
     iniciais: "JA",
   },
@@ -97,7 +113,11 @@ export const professores: Professor[] = [
     resumo:
       "Estuda a formação de bairros populares no Nordeste a partir de acervos municipais, com ênfase em fontes cartográficas e história oral.",
     publicacoes: [
-      { titulo: "Cartografias da cidade informal", veiculo: "Revista Brasileira de História", ano: 2025 },
+      {
+        titulo: "Cartografias da cidade informal",
+        veiculo: "Revista Brasileira de História",
+        ano: 2025,
+      },
       { titulo: "Arquivos municipais e memória urbana", veiculo: "Anais do ANPUH", ano: 2023 },
     ],
     iniciais: "MT",
@@ -116,7 +136,11 @@ export const professores: Professor[] = [
     resumo:
       "Trabalha com modelos bayesianos hierárquicos aplicados a dados educacionais e séries temporais de indicadores públicos.",
     publicacoes: [
-      { titulo: "Modelos hierárquicos para dados escolares", veiculo: "Bayesian Analysis", ano: 2025 },
+      {
+        titulo: "Modelos hierárquicos para dados escolares",
+        veiculo: "Bayesian Analysis",
+        ano: 2025,
+      },
       { titulo: "Previsão de indicadores municipais", veiculo: "Pesquisa Operacional", ano: 2024 },
     ],
     iniciais: "BL",
@@ -135,7 +159,11 @@ export const professores: Professor[] = [
     resumo:
       "Pesquisa práticas de qualidade em times distribuídos e o efeito de testes automatizados sobre a manutenção de sistemas legados.",
     publicacoes: [
-      { titulo: "Dívida técnica em sistemas públicos", veiculo: "Journal of Systems and Software", ano: 2026 },
+      {
+        titulo: "Dívida técnica em sistemas públicos",
+        veiculo: "Journal of Systems and Software",
+        ano: 2026,
+      },
       { titulo: "Testes e retrabalho em times ágeis", veiculo: "SBES", ano: 2024 },
     ],
     iniciais: "RS",
@@ -201,8 +229,7 @@ export const propostasRecebidas: Proposta[] = [
     aluno: "Marina Costa",
     curso: "Engenharia de Software — 6º semestre",
     tema: "Detecção de plágio em relatórios de laboratório",
-    resumo:
-      "Uso de similaridade semântica para apoiar a correção de relatórios em turmas grandes.",
+    resumo: "Uso de similaridade semântica para apoiar a correção de relatórios em turmas grandes.",
     enviadaEm: "12/09/2026",
     estado: "aguardando",
   },
@@ -213,7 +240,8 @@ export const propostasRecebidas: Proposta[] = [
     aluno: "Pedro Henrique Dias",
     curso: "Ciência de Dados — 8º semestre",
     tema: "Recomendação de orientadores por afinidade temática",
-    resumo: "Construir um modelo de afinidade entre linhas de pesquisa e temas propostos por alunos.",
+    resumo:
+      "Construir um modelo de afinidade entre linhas de pesquisa e temas propostos por alunos.",
     enviadaEm: "09/09/2026",
     estado: "aguardando",
   },
@@ -287,7 +315,7 @@ export const atividades = [
   {
     id: "a1",
     autor: "Profa. Dra. Ana Ribeiro",
-    acao: "comentou na entrega \"Revisão bibliográfica v2\"",
+    acao: 'comentou na entrega "Revisão bibliográfica v2"',
     quando: "hoje, 14:20",
   },
   {
@@ -299,13 +327,13 @@ export const atividades = [
   {
     id: "a3",
     autor: "Profa. Dra. Ana Ribeiro",
-    acao: "adicionou a referência \"Automated Essay Scoring: a survey\"",
+    acao: 'adicionou a referência "Automated Essay Scoring: a survey"',
     quando: "14/09, 09:12",
   },
   {
     id: "a4",
     autor: "Você",
-    acao: "concluiu a etapa \"Definição do tema e escopo\"",
+    acao: 'concluiu a etapa "Definição do tema e escopo"',
     quando: "05/09, 18:40",
   },
 ];
@@ -450,6 +478,6 @@ export const notasIniciais: Nota[] = [
     autor: "Antonio Vinícius Oliveira",
     atualizadoEm: "09/09, 21:18",
     conteudo:
-      "Fernandes & Prado (2023), p. 12\n\"A rubrica analítica permite diagnóstico por critério, enquanto a holística favorece rapidez de correção em larga escala.\"\n\nLima (2022), p. 5\nRelata concordância de 0,71 (kappa) entre avaliação automática e humana em textos acadêmicos curtos em português.\n\nSouza et al. (2024), p. 30\nAlerta sobre viés de comprimento: modelos tendem a premiar textos maiores. Precisamos controlar isso na análise.",
+      'Fernandes & Prado (2023), p. 12\n"A rubrica analítica permite diagnóstico por critério, enquanto a holística favorece rapidez de correção em larga escala."\n\nLima (2022), p. 5\nRelata concordância de 0,71 (kappa) entre avaliação automática e humana em textos acadêmicos curtos em português.\n\nSouza et al. (2024), p. 30\nAlerta sobre viés de comprimento: modelos tendem a premiar textos maiores. Precisamos controlar isso na análise.',
   },
 ];

@@ -64,7 +64,9 @@ function Feedback() {
       <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
         <Card>
           <CardContent className="space-y-3 p-6">
-            <p className="text-xs tracking-wide text-muted-foreground uppercase">Entrega em revisão</p>
+            <p className="text-xs tracking-wide text-muted-foreground uppercase">
+              Entrega em revisão
+            </p>
             <h2 className="font-display text-lg leading-snug">{entrega.titulo}</h2>
             <p className="text-xs text-muted-foreground">
               {entrega.arquivo} · {entrega.paginas} páginas
