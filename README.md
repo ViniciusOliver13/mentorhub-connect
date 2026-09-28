@@ -22,23 +22,45 @@ Se eu tivesse que resumir as principais para o produto, seriam:
 
 5. Biblioteca + Revisão + Feedback
 
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/93a4f611-d451-403a-8b2e-6afbb61056a2).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Requer [Node.js](https://nodejs.org) >= 20 e npm — [instale com nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
 
 ```sh
 git clone <this-repository-url>
 cd <repository-name>
-npm i
-npm run dev
+npm ci
+npm run dev        # http://localhost:8080
+```
+
+Demais comandos:
+
+```sh
+npm run lint        # eslint
+npm run typecheck   # tsc --noEmit
+npm run format      # prettier
+npm run build       # gera o artefato de deploy em .amplify-hosting/
+```
+
+## Deploy (AWS Amplify Hosting)
+
+O build (`npm run build`) gera `.amplify-hosting/` no formato da
+[deployment specification do Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/ssr-deployment-specification.html):
+
+```
+.amplify-hosting/
+├── deploy-manifest.json   # rotas + compute (nodejs20.x)
+├── static/                # assets e HTML estáticos
+└── compute/default/       # servidor SSR (node server.js)
+```
+
+1. No [console do Amplify](https://console.aws.amazon.com/amplify/): **Create new app** → **Host web app** → conectar o repositório GitHub → branch `main`.
+2. O build settings detecta automaticamente o `amplify.yml` da raiz (Node 20 + `npm ci` + `npm run build`).
+3. A cada push em `main` o Amplify publica a nova versão (SSR + assets estáticos).
+
+Smoke test local do bundle de produção:
+
+```sh
+npm run build
+node .amplify-hosting/compute/default/server.js
 ```
