@@ -2,8 +2,9 @@
 
 Plataforma de orientação acadêmica (aluno ↔ orientador): busca de professores,
 painel de propostas e Hub compartilhado (cronograma, biblioteca, feedback, notas).
-Protótipo com **dados mock** (`src/data/academihub.ts`) — nenhuma persistência
-(`localStorage`/API).
+Dados de negócio ainda mock (`src/data/academihub.ts`); **autenticação real no
+AWS Cognito** (login/cadastro em `/`, sessão via tokens no `localStorage`,
+papel vindo dos grupos `Aluno`/`Professor`).
 
 ## Stack
 

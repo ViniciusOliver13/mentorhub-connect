@@ -1,5 +1,6 @@
-import { Link } from "@tanstack/react-router";
-import { GraduationCap } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { signOut } from "aws-amplify/auth";
+import { GraduationCap, LogOut } from "lucide-react";
 import { usePerfil } from "@/lib/perfil";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -12,7 +13,18 @@ const links = [
 ] as const;
 
 export function AppHeader() {
-  const { perfil, setPerfil, nome } = usePerfil();
+  const { perfil, setPerfil, nome, setNomeUsuario } = usePerfil();
+  const navigate = useNavigate();
+
+  async function sair() {
+    try {
+      await signOut();
+    } finally {
+      setPerfil("aluno");
+      setNomeUsuario(null);
+      navigate({ to: "/" });
+    }
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
@@ -57,6 +69,15 @@ export function AppHeader() {
             <p className="text-xs font-medium">{nome}</p>
             <p className="text-[11px] text-muted-foreground capitalize">{perfil}</p>
           </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={sair}
+            className="foco-visivel gap-1.5 text-muted-foreground hover:text-foreground"
+          >
+            <LogOut className="size-4" />
+            Sair
+          </Button>
           <Button
             asChild
             variant="ghost"

@@ -1,5 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { CalendarClock, GraduationCap, Library, Users } from "lucide-react";
+import {
+  autoSignIn,
+  confirmSignUp,
+  fetchAuthSession,
+  resendSignUpCode,
+  signIn,
+  signOut,
+  signUp,
+} from "aws-amplify/auth";
+import { CalendarClock, Library, Users } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,7 +28,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -87,16 +95,79 @@ const schemaCadastro = z
 type LoginForm = z.infer<typeof schemaLogin>;
 type CadastroForm = z.infer<typeof schemaCadastro>;
 
+// ── Erros do Cognito ──────────────────────────────────────────────────────
+
+const MENSAGENS_COGNITO: Record<string, string> = {
+  NotAuthorizedException: "E-mail ou senha inválidos.",
+  UserNotFoundException: "Não existe conta com este e-mail.",
+  UsernameExistsException: "Já existe uma conta com este e-mail.",
+  CodeMismatchException: "Código incorreto. Confira o e-mail e tente de novo.",
+  ExpiredCodeException: "Código expirado. Solicite um novo código.",
+  LimitExceededException: "Muitas tentativas. Aguarde um instante e tente de novo.",
+  TooManyRequestsException: "Muitas tentativas. Aguarde um instante e tente de novo.",
+  UserAlreadyAuthenticatedException:
+    "Você já está conectado. Use o botão Sair para trocar de conta.",
+};
+
+function errCode(err: unknown): string {
+  return typeof err === "object" && err !== null && "name" in err
+    ? String((err as { name: unknown }).name)
+    : "";
+}
+
+function mensagemErro(err: unknown, fallback: string): string {
+  const code = errCode(err);
+  // A política de senha vem em inglês do Cognito — é a mensagem que explica o motivo.
+  if (code === "InvalidPasswordException" || code === "InvalidParameterException") {
+    const msg =
+      typeof err === "object" && err !== null && "message" in err
+        ? String((err as { message: unknown }).message)
+        : "";
+    return msg || fallback;
+  }
+  if (code in MENSAGENS_COGNITO) return MENSAGENS_COGNITO[code] ?? fallback;
+  return fallback;
+}
+
 // ── Componente principal ───────────────────────────────────────────────────
 
 function Entrada() {
   const navigate = useNavigate();
-  const { setPerfil } = usePerfil();
-  const [perfilEscolhido, setPerfilEscolhido] = useState<Perfil>("aluno");
+  const { setPerfil, setNomeUsuario } = usePerfil();
+
+  // E-mail aguardando código de confirmação do Cognito (null = sem etapa aberta).
+  const [pendente, setPendente] = useState<string | null>(null);
+  const [codigo, setCodigo] = useState("");
+  const [erroCodigo, setErroCodigo] = useState<string | null>(null);
+  const [infoCodigo, setInfoCodigo] = useState<string | null>(null);
+  const [enviandoCodigo, setEnviandoCodigo] = useState(false);
+  const [erroLogin, setErroLogin] = useState<string | null>(null);
+  const [erroCadastro, setErroCadastro] = useState<string | null>(null);
 
   function entrar(p: Perfil) {
     setPerfil(p);
     navigate({ to: p === "aluno" ? "/hub" : "/propostas" });
+  }
+
+  // Lê papel (grupos) e nome real do token do Cognito após o login.
+  async function aplicarSessaoCognito(username: string): Promise<Perfil> {
+    try {
+      const sessao = await fetchAuthSession();
+      const claims = sessao.tokens?.idToken?.payload as Record<string, unknown> | undefined;
+      const grupos = (claims?.["cognito:groups"] as string[] | undefined) ?? [];
+      const nome =
+        (claims?.["name"] as string | undefined) ??
+        (claims?.["email"] as string | undefined) ??
+        username;
+      setNomeUsuario(nome);
+      return grupos.some((g) => g?.toLowerCase() === "professor") ? "professor" : "aluno";
+    } catch {
+      return "aluno";
+    }
+  }
+
+  async function finalizarEntrada(username: string) {
+    entrar(await aplicarSessaoCognito(username));
   }
 
   // ── Formulário de Login ──────────────────────────────────────────────────
@@ -105,10 +176,51 @@ function Entrada() {
     defaultValues: { email: "", senha: "" },
   });
 
-  function onLogin(data: LoginForm) {
-    // Protótipo: qualquer credencial válida é aceita.
-    void data;
-    entrar("aluno");
+  // Se já há sessão (ex.: autoSignIn da confirmação), encerra e tenta de novo —
+  // assim o form de login também serve para trocar de conta.
+  async function executarSignIn(email: string, senha: string) {
+    try {
+      return await signIn({ username: email, password: senha });
+    } catch (err) {
+      if (errCode(err) === "UserAlreadyAuthenticatedException") {
+        await signOut();
+        return await signIn({ username: email, password: senha });
+      }
+      throw err;
+    }
+  }
+
+  async function onLogin(data: LoginForm) {
+    setErroLogin(null);
+    const email = data.email.trim();
+    let resultado: Awaited<ReturnType<typeof signIn>>;
+    try {
+      resultado = await executarSignIn(email, data.senha);
+    } catch (err) {
+      if (errCode(err) === "UserNotConfirmedException") {
+        // Conta criada mas e-mail não confirmado: abre a etapa de código.
+        setErroCodigo(null);
+        setInfoCodigo(null);
+        setCodigo("");
+        setPendente(email);
+        return;
+      }
+      setErroLogin(mensagemErro(err, "Não foi possível entrar. Tente novamente."));
+      return;
+    }
+    if (!resultado.isSignedIn) {
+      // O signIn não lança erro para conta não confirmada — retorna o próximo passo.
+      if (resultado.nextStep?.signInStep === "CONFIRM_SIGN_UP") {
+        setErroCodigo(null);
+        setInfoCodigo(null);
+        setCodigo("");
+        setPendente(email);
+        return;
+      }
+      setErroLogin("Não foi possível entrar. Tente novamente.");
+      return;
+    }
+    await finalizarEntrada(email);
   }
 
   // ── Formulário de Cadastro ───────────────────────────────────────────────
@@ -117,9 +229,63 @@ function Entrada() {
     defaultValues: { nome: "", email: "", senha: "", confirmarSenha: "" },
   });
 
-  function onCadastro(data: CadastroForm) {
-    void data;
-    entrar(perfilEscolhido);
+  async function onCadastro(data: CadastroForm) {
+    setErroCadastro(null);
+    const email = data.email.trim();
+    try {
+      await signUp({
+        username: email,
+        password: data.senha,
+        options: { userAttributes: { email }, autoSignIn: true },
+      });
+    } catch (err) {
+      setErroCadastro(mensagemErro(err, "Não foi possível criar a conta."));
+      return;
+    }
+    setNomeUsuario(data.nome);
+    setErroCodigo(null);
+    setInfoCodigo(null);
+    setCodigo("");
+    setPendente(email);
+  }
+
+  // ── Confirmação de e-mail ────────────────────────────────────────────────
+  async function onConfirmarCodigo() {
+    if (!pendente) return;
+    setEnviandoCodigo(true);
+    setErroCodigo(null);
+    setInfoCodigo(null);
+    try {
+      await confirmSignUp({ username: pendente, confirmationCode: codigo.trim() });
+    } catch (err) {
+      setErroCodigo(mensagemErro(err, "Código inválido ou expirado."));
+      setEnviandoCodigo(false);
+      return;
+    }
+    try {
+      await autoSignIn();
+      await finalizarEntrada(pendente);
+    } catch {
+      // Conta confirmada, mas o login automático não completou: volta para o login.
+      setPendente(null);
+      setCodigo("");
+      setErroLogin("Conta confirmada! Entre com seu e-mail e senha.");
+    }
+    setEnviandoCodigo(false);
+  }
+
+  async function onReenviarCodigo() {
+    if (!pendente) return;
+    setEnviandoCodigo(true);
+    setErroCodigo(null);
+    setInfoCodigo(null);
+    try {
+      await resendSignUpCode({ username: pendente });
+      setInfoCodigo("Novo código enviado para o seu e-mail.");
+    } catch (err) {
+      setErroCodigo(mensagemErro(err, "Não foi possível reenviar o código."));
+    }
+    setEnviandoCodigo(false);
   }
 
   return (
@@ -165,186 +331,212 @@ function Entrada() {
 
           <h2 className="font-display text-2xl font-semibold">Acessar a plataforma</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Protótipo de demonstração: qualquer dado válido é aceito.
+            Entre com sua conta institucional. Ainda não tem? Crie uma em “Criar conta”.
           </p>
 
-          <Tabs defaultValue="entrar" className="mt-6">
-            <TabsList className="w-full">
-              <TabsTrigger value="entrar" className="flex-1">
-                Entrar
-              </TabsTrigger>
-              <TabsTrigger value="cadastro" className="flex-1">
-                Criar conta
-              </TabsTrigger>
-            </TabsList>
-
-            {/* ── Login ─────────────────────────────────────────────── */}
-            <TabsContent value="entrar" className="mt-6">
-              <Form {...formLogin}>
-                <form onSubmit={formLogin.handleSubmit(onLogin)} className="space-y-4" noValidate>
-                  <FormField
-                    control={formLogin.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>E-mail institucional</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="email"
-                            placeholder="nome@universidade.br"
-                            autoComplete="email"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={formLogin.control}
-                    name="senha"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Senha</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="password"
-                            placeholder="••••••••"
-                            autoComplete="current-password"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button type="submit" className="w-full">
-                    Entrar
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => entrar("professor")}
-                    className="foco-visivel w-full text-center text-xs text-muted-foreground underline-offset-4 hover:underline"
-                  >
-                    Entrar como professor (demonstração)
-                  </button>
-                </form>
-              </Form>
-            </TabsContent>
-
-            {/* ── Cadastro ──────────────────────────────────────────── */}
-            <TabsContent value="cadastro" className="mt-6">
-              <Form {...formCadastro}>
-                <form
-                  onSubmit={formCadastro.handleSubmit(onCadastro)}
-                  className="space-y-4"
-                  noValidate
+          {pendente ? (
+            <div className="mt-6 space-y-4">
+              <div className="rounded-sm border border-border bg-secondary/40 p-4 text-sm text-muted-foreground">
+                Enviamos um código de confirmação para{" "}
+                <span className="font-medium text-foreground">{pendente}</span>. Informe-o abaixo
+                para ativar sua conta.
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="codigo-confirmacao" className="text-sm font-medium">
+                  Código de confirmação
+                </label>
+                <Input
+                  id="codigo-confirmacao"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="123456"
+                  value={codigo}
+                  onChange={(e) => setCodigo(e.target.value)}
+                />
+                {erroCodigo && <p className="text-sm text-destructive">{erroCodigo}</p>}
+                {infoCodigo && <p className="text-sm text-muted-foreground">{infoCodigo}</p>}
+              </div>
+              <Button
+                className="w-full"
+                onClick={onConfirmarCodigo}
+                disabled={enviandoCodigo || codigo.trim().length < 6}
+              >
+                {enviandoCodigo ? "Confirmando…" : "Confirmar conta"}
+              </Button>
+              <div className="flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={onReenviarCodigo}
+                  disabled={enviandoCodigo}
+                  className="foco-visivel text-muted-foreground underline-offset-4 hover:underline disabled:opacity-50"
                 >
-                  {/* Seletor de perfil */}
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium leading-none">Você é</p>
-                    <div className="grid grid-cols-2 gap-3">
-                      {(
-                        [
-                          { valor: "aluno", label: "Aluno", desc: "Busco orientação" },
-                          { valor: "professor", label: "Professor", desc: "Recebo propostas" },
-                        ] as const
-                      ).map((o) => (
-                        <button
-                          key={o.valor}
-                          type="button"
-                          onClick={() => setPerfilEscolhido(o.valor)}
-                          aria-pressed={perfilEscolhido === o.valor}
-                          className={cn(
-                            "foco-visivel rounded-sm border p-3 text-left transition-colors",
-                            perfilEscolhido === o.valor
-                              ? "border-accent bg-accent/10"
-                              : "border-border hover:border-muted-foreground/40",
-                          )}
-                        >
-                          <span className="flex items-center gap-2 text-sm font-medium">
-                            <GraduationCap className="size-4" /> {o.label}
-                          </span>
-                          <span className="mt-1 block text-xs text-muted-foreground">{o.desc}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  Reenviar código
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendente(null);
+                    setCodigo("");
+                    setErroCodigo(null);
+                    setInfoCodigo(null);
+                  }}
+                  className="foco-visivel text-muted-foreground underline-offset-4 hover:underline"
+                >
+                  Voltar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <Tabs defaultValue="entrar" className="mt-6">
+              <TabsList className="w-full">
+                <TabsTrigger value="entrar" className="flex-1">
+                  Entrar
+                </TabsTrigger>
+                <TabsTrigger value="cadastro" className="flex-1">
+                  Criar conta
+                </TabsTrigger>
+              </TabsList>
 
-                  <FormField
-                    control={formCadastro.control}
-                    name="nome"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Nome completo</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Seu nome" autoComplete="name" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={formCadastro.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>E-mail institucional</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="email"
-                            placeholder="nome@universidade.br"
-                            autoComplete="email"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={formCadastro.control}
-                    name="senha"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Senha</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="password"
-                            placeholder="Mínimo de 8 caracteres"
-                            autoComplete="new-password"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={formCadastro.control}
-                    name="confirmarSenha"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Confirmar senha</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="password"
-                            placeholder="Repita a senha"
-                            autoComplete="new-password"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button type="submit" className="w-full">
-                    Criar conta
-                  </Button>
-                </form>
-              </Form>
-            </TabsContent>
-          </Tabs>
+              {/* ── Login ─────────────────────────────────────────────── */}
+              <TabsContent value="entrar" className="mt-6">
+                <Form {...formLogin}>
+                  <form onSubmit={formLogin.handleSubmit(onLogin)} className="space-y-4" noValidate>
+                    <FormField
+                      control={formLogin.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>E-mail institucional</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="email"
+                              placeholder="nome@universidade.br"
+                              autoComplete="email"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={formLogin.control}
+                      name="senha"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Senha</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="password"
+                              placeholder="••••••••"
+                              autoComplete="current-password"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={formLogin.formState.isSubmitting}
+                    >
+                      {formLogin.formState.isSubmitting ? "Entrando…" : "Entrar"}
+                    </Button>
+                    {erroLogin && <p className="text-sm text-destructive">{erroLogin}</p>}
+                  </form>
+                </Form>
+              </TabsContent>
+
+              {/* ── Cadastro ──────────────────────────────────────────── */}
+              <TabsContent value="cadastro" className="mt-6">
+                <Form {...formCadastro}>
+                  <form
+                    onSubmit={formCadastro.handleSubmit(onCadastro)}
+                    className="space-y-4"
+                    noValidate
+                  >
+                    <FormField
+                      control={formCadastro.control}
+                      name="nome"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Nome completo</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Seu nome" autoComplete="name" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={formCadastro.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>E-mail institucional</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="email"
+                              placeholder="nome@universidade.br"
+                              autoComplete="email"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={formCadastro.control}
+                      name="senha"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Senha</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="password"
+                              placeholder="Mínimo de 8 caracteres"
+                              autoComplete="new-password"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={formCadastro.control}
+                      name="confirmarSenha"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Confirmar senha</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="password"
+                              placeholder="Repita a senha"
+                              autoComplete="new-password"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={formCadastro.formState.isSubmitting}
+                    >
+                      {formCadastro.formState.isSubmitting ? "Criando conta…" : "Criar conta"}
+                    </Button>
+                    {erroCadastro && <p className="text-sm text-destructive">{erroCadastro}</p>}
+                  </form>
+                </Form>
+              </TabsContent>
+            </Tabs>
+          )}
 
           <Card className="mt-8 bg-secondary/40">
             <CardContent className="p-4 text-xs text-muted-foreground">
