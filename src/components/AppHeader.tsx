@@ -1,10 +1,10 @@
+import { useEffect, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { signOut } from "aws-amplify/auth";
 import { GraduationCap, LogOut } from "lucide-react";
 import { usePerfil } from "@/lib/perfil";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/BrandLogo";
-import { cn } from "@/lib/utils";
 
 const links = [
   { to: "/hub", label: "Hub" },
@@ -50,22 +50,10 @@ export function AppHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-3">
-          <div className="hidden items-center rounded-sm border border-border bg-card p-0.5 sm:flex">
-            {(["aluno", "professor"] as const).map((p) => (
-              <button
-                key={p}
-                onClick={() => setPerfil(p)}
-                aria-pressed={perfil === p}
-                className={cn(
-                  "foco-visivel rounded-[3px] px-3 py-2 text-xs font-medium capitalize transition-colors",
-                  perfil === p
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {p}
-              </button>
-            ))}
+          <div className="hidden items-center sm:flex">
+            <span className="rounded-full border border-border bg-secondary/70 px-2.5 py-1 text-xs font-medium text-foreground capitalize">
+              {perfil}
+            </span>
           </div>
           <div className="hidden text-right leading-tight sm:block">
             <p className="text-xs font-medium">{nome}</p>
@@ -98,18 +86,44 @@ export function AppHeader() {
 }
 
 export function PageShell({
+  exigirAutenticacao = true,
   eyebrow,
   titulo,
   descricao,
   acao,
   children,
 }: {
+  exigirAutenticacao?: boolean;
   eyebrow?: string;
   titulo: string;
   descricao?: string;
   acao?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const { carregando, autenticado } = usePerfil();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (exigirAutenticacao && !carregando && !autenticado) {
+      navigate({ to: "/" });
+    }
+  }, [exigirAutenticacao, carregando, autenticado, navigate]);
+
+  if (exigirAutenticacao && carregando) {
+    return (
+      <div className="min-h-dvh">
+        <AppHeader />
+        <main className="mx-auto flex max-w-6xl items-center justify-center px-4 py-24">
+          <p className="text-sm text-muted-foreground animate-pulse">Carregando sessão…</p>
+        </main>
+      </div>
+    );
+  }
+
+  if (exigirAutenticacao && !autenticado) {
+    return null;
+  }
+
   return (
     <div className="min-h-dvh">
       <AppHeader />

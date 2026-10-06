@@ -163,7 +163,7 @@ function IconeGoogle(props: SVGProps<SVGSVGElement>) {
 
 function Entrada() {
   const navigate = useNavigate();
-  const { setPerfil, setNomeUsuario } = usePerfil();
+  const { setPerfil, setNomeUsuario, autenticado, carregando, perfil } = usePerfil();
 
   // E-mail aguardando código de confirmação do Cognito (null = sem etapa aberta).
   const [pendente, setPendente] = useState<string | null>(null);
@@ -174,6 +174,13 @@ function Entrada() {
   const [erroLogin, setErroLogin] = useState<string | null>(null);
   const [erroCadastro, setErroCadastro] = useState<string | null>(null);
   const [erroGoogle, setErroGoogle] = useState<string | null>(null);
+
+  // Redireciona usuários já autenticados para seu painel correspondente
+  useEffect(() => {
+    if (!carregando && autenticado && !pendente) {
+      navigate({ to: perfil === "professor" ? "/propostas" : "/hub" });
+    }
+  }, [autenticado, carregando, perfil, pendente, navigate]);
 
   function entrar(p: Perfil) {
     setPerfil(p);
