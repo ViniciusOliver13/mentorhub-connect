@@ -19,6 +19,8 @@ export function AppHeader() {
   async function sair() {
     try {
       await signOut();
+    } catch (err) {
+      console.warn("Aviso ao encerrar sessão:", err);
     } finally {
       setPerfil("aluno");
       setNomeUsuario(null);

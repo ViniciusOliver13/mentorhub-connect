@@ -227,6 +227,7 @@ function Entrada() {
       if (payload.event === "signInWithRedirect") {
         void tentarEntrar();
       } else if (payload.event === "signInWithRedirect_failure") {
+        console.error("Erro no retorno do OAuth Google:", payload.data);
         sessionStorage.removeItem(MARCADOR_GOOGLE);
         setErroGoogle("Não foi possível entrar com o Google. Tente novamente.");
       }
@@ -235,7 +236,7 @@ function Entrada() {
     let cancelado = false;
     let esperando: ReturnType<typeof setTimeout> | undefined;
     async function aguardarSessao() {
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 12; i++) {
         if (cancelado) return;
         if (await tentarEntrar()) return;
         await new Promise<void>((resolver) => {
@@ -263,7 +264,16 @@ function Entrada() {
     try {
       sessionStorage.setItem(MARCADOR_GOOGLE, "1");
       await signInWithRedirect({ provider: "Google" });
-    } catch {
+    } catch (err) {
+      if (errCode(err) === "UserAlreadyAuthenticatedException") {
+        try {
+          await signOut();
+          await signInWithRedirect({ provider: "Google" });
+          return;
+        } catch (retryErr) {
+          console.error("Erro ao reiniciar sessão para Google Auth:", retryErr);
+        }
+      }
       sessionStorage.removeItem(MARCADOR_GOOGLE);
       setErroGoogle("Não foi possível iniciar o login com o Google. Tente novamente.");
     }
