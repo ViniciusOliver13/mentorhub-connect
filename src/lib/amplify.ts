@@ -6,6 +6,13 @@ import "aws-amplify/auth/enable-oauth-listener";
 const origem =
   typeof window !== "undefined" ? `${window.location.origin}/` : "http://localhost:8080/";
 
+// O Amplify prefixa "https://" ao montar as URLs de authorize/logout — aceita
+// o domínio com ou sem protocolo para não gerar "https://https//...".
+const dominioHostedUi = import.meta.env.VITE_COGNITO_DOMAIN.replace(
+  /^https?:?\/{1,2}/i,
+  "",
+).replace(/\/+$/, "");
+
 Amplify.configure({
   Auth: {
     Cognito: {
@@ -13,7 +20,7 @@ Amplify.configure({
       userPoolClientId: import.meta.env.VITE_USER_POOL_CLIENT_ID,
       loginWith: {
         oauth: {
-          domain: import.meta.env.VITE_COGNITO_DOMAIN,
+          domain: dominioHostedUi,
           scopes: ["openid", "email", "profile"],
           redirectSignIn: [origem],
           redirectSignOut: [origem],
