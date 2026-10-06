@@ -3,16 +3,19 @@ import {
   autoSignIn,
   confirmSignUp,
   fetchAuthSession,
+  getCurrentUser,
   resendSignUpCode,
   signIn,
+  signInWithRedirect,
   signOut,
   signUp,
 } from "aws-amplify/auth";
+import { Hub } from "aws-amplify/utils";
 import { CalendarClock, Library, Users } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useState } from "react";
+import { useEffect, useState, type SVGProps } from "react";
 import { usePerfil } from "@/lib/perfil";
 import type { Perfil } from "@/data/academihub";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -129,6 +132,33 @@ function mensagemErro(err: unknown, fallback: string): string {
   return fallback;
 }
 
+// Marcador (sessionStorage) de que há um fluxo Google em andamento — persiste
+// na navegação de ida/volta e é removido ao concluir ou falhar.
+const MARCADOR_GOOGLE = "academihub_google_auth";
+
+function IconeGoogle(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+      <path
+        fill="#4285F4"
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+      />
+    </svg>
+  );
+}
+
 // ── Componente principal ───────────────────────────────────────────────────
 
 function Entrada() {
@@ -143,6 +173,7 @@ function Entrada() {
   const [enviandoCodigo, setEnviandoCodigo] = useState(false);
   const [erroLogin, setErroLogin] = useState<string | null>(null);
   const [erroCadastro, setErroCadastro] = useState<string | null>(null);
+  const [erroGoogle, setErroGoogle] = useState<string | null>(null);
 
   function entrar(p: Perfil) {
     setPerfil(p);
@@ -168,6 +199,74 @@ function Entrada() {
 
   async function finalizarEntrada(username: string) {
     entrar(await aplicarSessaoCognito(username));
+  }
+
+  // ── Login com Google (OAuth federado no Cognito) ─────────────────────────
+  // Ao voltar do Google, a troca do código pelos tokens é assíncrona: o
+  // listener do Hub cobre o evento de sucesso/falha e o polling cobre o caso
+  // de o evento ter disparado antes deste componente montar.
+  useEffect(() => {
+    const fluxoPendente = sessionStorage.getItem(MARCADOR_GOOGLE) === "1";
+    let jaEntrou = false;
+
+    // Conclui a sessão vinda do Google (idempotente entre Hub e polling).
+    async function tentarEntrar(): Promise<boolean> {
+      if (jaEntrou) return true;
+      try {
+        const usuario = await getCurrentUser();
+        jaEntrou = true;
+        sessionStorage.removeItem(MARCADOR_GOOGLE);
+        entrar(await aplicarSessaoCognito(usuario.username));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    const desinscrever = Hub.listen("auth", ({ payload }) => {
+      if (payload.event === "signInWithRedirect") {
+        void tentarEntrar();
+      } else if (payload.event === "signInWithRedirect_failure") {
+        sessionStorage.removeItem(MARCADOR_GOOGLE);
+        setErroGoogle("Não foi possível entrar com o Google. Tente novamente.");
+      }
+    });
+
+    let cancelado = false;
+    let esperando: ReturnType<typeof setTimeout> | undefined;
+    async function aguardarSessao() {
+      for (let i = 0; i < 6; i++) {
+        if (cancelado) return;
+        if (await tentarEntrar()) return;
+        await new Promise<void>((resolver) => {
+          esperando = setTimeout(resolver, 500);
+        });
+      }
+      if (!cancelado && !jaEntrou) {
+        sessionStorage.removeItem(MARCADOR_GOOGLE);
+        setErroGoogle("Não foi possível entrar com o Google. Tente novamente.");
+      }
+    }
+    if (fluxoPendente) void aguardarSessao();
+
+    return () => {
+      cancelado = true;
+      if (esperando) clearTimeout(esperando);
+      desinscrever();
+    };
+    // O efeito roda uma vez; entrar/aplicarSessaoCognito são estáveis na prática.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function entrarComGoogle() {
+    setErroGoogle(null);
+    try {
+      sessionStorage.setItem(MARCADOR_GOOGLE, "1");
+      await signInWithRedirect({ provider: "Google" });
+    } catch {
+      sessionStorage.removeItem(MARCADOR_GOOGLE);
+      setErroGoogle("Não foi possível iniciar o login com o Google. Tente novamente.");
+    }
   }
 
   // ── Formulário de Login ──────────────────────────────────────────────────
@@ -387,155 +486,178 @@ function Entrada() {
               </div>
             </div>
           ) : (
-            <Tabs defaultValue="entrar" className="mt-6">
-              <TabsList className="w-full">
-                <TabsTrigger value="entrar" className="flex-1">
-                  Entrar
-                </TabsTrigger>
-                <TabsTrigger value="cadastro" className="flex-1">
-                  Criar conta
-                </TabsTrigger>
-              </TabsList>
+            <>
+              <Tabs defaultValue="entrar" className="mt-6">
+                <TabsList className="w-full">
+                  <TabsTrigger value="entrar" className="flex-1">
+                    Entrar
+                  </TabsTrigger>
+                  <TabsTrigger value="cadastro" className="flex-1">
+                    Criar conta
+                  </TabsTrigger>
+                </TabsList>
 
-              {/* ── Login ─────────────────────────────────────────────── */}
-              <TabsContent value="entrar" className="mt-6">
-                <Form {...formLogin}>
-                  <form onSubmit={formLogin.handleSubmit(onLogin)} className="space-y-4" noValidate>
-                    <FormField
-                      control={formLogin.control}
-                      name="email"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>E-mail institucional</FormLabel>
-                          <FormControl>
-                            <Input
-                              type="email"
-                              placeholder="nome@universidade.br"
-                              autoComplete="email"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={formLogin.control}
-                      name="senha"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Senha</FormLabel>
-                          <FormControl>
-                            <Input
-                              type="password"
-                              placeholder="••••••••"
-                              autoComplete="current-password"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      disabled={formLogin.formState.isSubmitting}
+                {/* ── Login ─────────────────────────────────────────────── */}
+                <TabsContent value="entrar" className="mt-6">
+                  <Form {...formLogin}>
+                    <form
+                      onSubmit={formLogin.handleSubmit(onLogin)}
+                      className="space-y-4"
+                      noValidate
                     >
-                      {formLogin.formState.isSubmitting ? "Entrando…" : "Entrar"}
-                    </Button>
-                    {erroLogin && <p className="text-sm text-destructive">{erroLogin}</p>}
-                  </form>
-                </Form>
-              </TabsContent>
+                      <FormField
+                        control={formLogin.control}
+                        name="email"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>E-mail institucional</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="email"
+                                placeholder="nome@universidade.br"
+                                autoComplete="email"
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={formLogin.control}
+                        name="senha"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Senha</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="password"
+                                placeholder="••••••••"
+                                autoComplete="current-password"
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <Button
+                        type="submit"
+                        className="w-full"
+                        disabled={formLogin.formState.isSubmitting}
+                      >
+                        {formLogin.formState.isSubmitting ? "Entrando…" : "Entrar"}
+                      </Button>
+                      {erroLogin && <p className="text-sm text-destructive">{erroLogin}</p>}
+                    </form>
+                  </Form>
+                </TabsContent>
 
-              {/* ── Cadastro ──────────────────────────────────────────── */}
-              <TabsContent value="cadastro" className="mt-6">
-                <Form {...formCadastro}>
-                  <form
-                    onSubmit={formCadastro.handleSubmit(onCadastro)}
-                    className="space-y-4"
-                    noValidate
-                  >
-                    <FormField
-                      control={formCadastro.control}
-                      name="nome"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Nome completo</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Seu nome" autoComplete="name" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={formCadastro.control}
-                      name="email"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>E-mail institucional</FormLabel>
-                          <FormControl>
-                            <Input
-                              type="email"
-                              placeholder="nome@universidade.br"
-                              autoComplete="email"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={formCadastro.control}
-                      name="senha"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Senha</FormLabel>
-                          <FormControl>
-                            <Input
-                              type="password"
-                              placeholder="Mínimo de 8 caracteres"
-                              autoComplete="new-password"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={formCadastro.control}
-                      name="confirmarSenha"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Confirmar senha</FormLabel>
-                          <FormControl>
-                            <Input
-                              type="password"
-                              placeholder="Repita a senha"
-                              autoComplete="new-password"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      disabled={formCadastro.formState.isSubmitting}
+                {/* ── Cadastro ──────────────────────────────────────────── */}
+                <TabsContent value="cadastro" className="mt-6">
+                  <Form {...formCadastro}>
+                    <form
+                      onSubmit={formCadastro.handleSubmit(onCadastro)}
+                      className="space-y-4"
+                      noValidate
                     >
-                      {formCadastro.formState.isSubmitting ? "Criando conta…" : "Criar conta"}
-                    </Button>
-                    {erroCadastro && <p className="text-sm text-destructive">{erroCadastro}</p>}
-                  </form>
-                </Form>
-              </TabsContent>
-            </Tabs>
+                      <FormField
+                        control={formCadastro.control}
+                        name="nome"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Nome completo</FormLabel>
+                            <FormControl>
+                              <Input placeholder="Seu nome" autoComplete="name" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={formCadastro.control}
+                        name="email"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>E-mail institucional</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="email"
+                                placeholder="nome@universidade.br"
+                                autoComplete="email"
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={formCadastro.control}
+                        name="senha"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Senha</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="password"
+                                placeholder="Mínimo de 8 caracteres"
+                                autoComplete="new-password"
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={formCadastro.control}
+                        name="confirmarSenha"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Confirmar senha</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="password"
+                                placeholder="Repita a senha"
+                                autoComplete="new-password"
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <Button
+                        type="submit"
+                        className="w-full"
+                        disabled={formCadastro.formState.isSubmitting}
+                      >
+                        {formCadastro.formState.isSubmitting ? "Criando conta…" : "Criar conta"}
+                      </Button>
+                      {erroCadastro && <p className="text-sm text-destructive">{erroCadastro}</p>}
+                    </form>
+                  </Form>
+                </TabsContent>
+              </Tabs>
+              <div className="relative mt-6">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t border-border" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-background px-2 text-muted-foreground">ou</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={entrarComGoogle}
+                className="foco-visivel mt-4 flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-card px-4 py-2.5 text-sm font-medium hover:bg-secondary"
+              >
+                <IconeGoogle className="size-4" />
+                Entrar com Google
+              </button>
+              {erroGoogle && <p className="text-sm text-destructive">{erroGoogle}</p>}
+            </>
           )}
 
           <Card className="mt-8 bg-secondary/40">
