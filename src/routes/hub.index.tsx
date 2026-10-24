@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, CalendarClock, FileText, MessageSquare, NotebookPen } from "lucide-react";
 import { PageShell } from "@/components/AppHeader";
 import { EtapaBadge } from "@/components/EstadoBadge";
+import { ChatGemini } from "@/components/ChatGemini";
 import { atividades, entrega, etapas, referencias } from "@/data/academihub";
 import { usePerfil } from "@/lib/perfil";
 import { Button } from "@/components/ui/button";
@@ -173,6 +174,7 @@ function HubDashboard() {
           </Card>
         </aside>
       </div>
+      <ChatGemini />
     </PageShell>
   );
 }

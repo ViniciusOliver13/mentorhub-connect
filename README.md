@@ -33,6 +33,12 @@ npm ci
 npm run dev        # http://localhost:8080
 ```
 
+Para habilitar o chat Gemini no Hub, configure `VITE_GEMINI_WEBSOCKET_URL` com a
+URL do WebSocket do API Gateway (stage, por exemplo
+`wss://<api-id>.execute-api.<region>.amazonaws.com/dev`) no ambiente local e nas
+variáveis de ambiente do Amplify. O chat usa a sessão Cognito existente e envia
+o ID token na query string durante a conexão.
+
 Demais comandos:
 
 ```sh
