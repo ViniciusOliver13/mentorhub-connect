@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PerfilRouteImport } from './routes/perfil'
 import { Route as PropostasRouteImport } from './routes/propostas'
 import { Route as HubIndexRouteImport } from './routes/hub.index'
 import { Route as HubBibliotecaRouteImport } from './routes/hub.biblioteca'
@@ -21,6 +22,11 @@ import { Route as ProfessoresIdRouteImport } from './routes/professores.$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PerfilRoute = PerfilRouteImport.update({
+  id: '/perfil',
+  path: '/perfil',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PropostasRoute = PropostasRouteImport.update({
@@ -61,6 +67,7 @@ const ProfessoresIdRoute = ProfessoresIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/perfil': typeof PerfilRoute
   '/propostas': typeof PropostasRoute
   '/hub/biblioteca': typeof HubBibliotecaRoute
   '/hub/feedback': typeof HubFeedbackRoute
@@ -71,6 +78,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/perfil': typeof PerfilRoute
   '/propostas': typeof PropostasRoute
   '/hub/biblioteca': typeof HubBibliotecaRoute
   '/hub/feedback': typeof HubFeedbackRoute
@@ -82,6 +90,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/perfil': typeof PerfilRoute
   '/propostas': typeof PropostasRoute
   '/hub/biblioteca': typeof HubBibliotecaRoute
   '/hub/feedback': typeof HubFeedbackRoute
@@ -94,6 +103,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/perfil'
     | '/propostas'
     | '/hub/biblioteca'
     | '/hub/feedback'
@@ -104,6 +114,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/perfil'
     | '/propostas'
     | '/hub/biblioteca'
     | '/hub/feedback'
@@ -114,6 +125,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/perfil'
     | '/propostas'
     | '/hub/biblioteca'
     | '/hub/feedback'
@@ -125,6 +137,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PerfilRoute: typeof PerfilRoute
   PropostasRoute: typeof PropostasRoute
   HubBibliotecaRoute: typeof HubBibliotecaRoute
   HubFeedbackRoute: typeof HubFeedbackRoute
@@ -141,6 +154,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/perfil': {
+      id: '/perfil'
+      path: '/perfil'
+      fullPath: '/perfil'
+      preLoaderRoute: typeof PerfilRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/propostas': {
@@ -197,6 +217,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PerfilRoute: PerfilRoute,
   PropostasRoute: PropostasRoute,
   HubBibliotecaRoute: HubBibliotecaRoute,
   HubFeedbackRoute: HubFeedbackRoute,

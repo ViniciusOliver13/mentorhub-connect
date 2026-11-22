@@ -39,6 +39,16 @@ URL do WebSocket do API Gateway (stage, por exemplo
 variáveis de ambiente do Amplify. O chat usa a sessão Cognito existente e envia
 o ID token na query string durante a conexão.
 
+Para carregar e atualizar o perfil, configure `VITE_PROFILE_API_URL` com a URL
+HTTPS base do API Gateway, incluindo o stage quando aplicável (por exemplo,
+`https://<api-id>.execute-api.<region>.amazonaws.com/dev`) no ambiente local e
+nas variáveis de ambiente do Amplify. O frontend usa `GET /profile`, que retorna
+`{ "perfil": { "nome": "...", "email": "...", "telefone": "...", "curso": "...", "bio": "..." }, "avatarDataUrl": "..." }`,
+e `PUT /profile`, que envia esses campos junto com `imageBase64` e `contentType`.
+Sem uma nova foto, `imageBase64` é `null` e `contentType` usa `image/jpeg`.
+Ambas as operações enviam o ID token do Cognito em
+`Authorization: Bearer <id_token>`. O email é exibido como somente leitura.
+
 Demais comandos:
 
 ```sh

@@ -5,6 +5,7 @@ import { GraduationCap, LogOut } from "lucide-react";
 import { usePerfil } from "@/lib/perfil";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ProfileAvatar } from "@/components/ProfileAvatar";
 
 const links = [
   { to: "/hub", label: "Hub" },
@@ -50,6 +51,7 @@ export function AppHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-3">
+          <ProfileAvatar nome={nome} />
           <div className="hidden items-center sm:flex">
             <span className="rounded-full border border-border bg-secondary/70 px-2.5 py-1 text-xs font-medium text-foreground capitalize">
               {perfil}
