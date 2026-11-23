@@ -48,6 +48,7 @@ function BuscaProfessores() {
 
   return (
     <PageShell
+      somentePara="aluno"
       eyebrow="Rede de conexão"
       titulo="Busca de professores"
       descricao="Compare orientadores por linha de pesquisa, disponibilidade de vagas e ritmo de trabalho antes de enviar sua proposta."

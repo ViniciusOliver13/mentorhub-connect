@@ -6,4 +6,5 @@ interface ImportMetaEnv {
   readonly VITE_COGNITO_DOMAIN: string;
   readonly VITE_GEMINI_WEBSOCKET_URL?: string;
   readonly VITE_PROFILE_API_URL?: string;
+  readonly VITE_HUB_API_URL?: string;
 }

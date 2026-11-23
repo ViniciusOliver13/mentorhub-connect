@@ -301,7 +301,7 @@ function PerfilPage() {
                   </p>
                 ) : null}
                 {sucesso ? (
-                  <p className="text-sm text-emerald-700" role="status" aria-live="polite">
+                  <p className="text-sm text-success" role="status" aria-live="polite">
                     {sucesso}
                   </p>
                 ) : null}

@@ -1,4 +1,4 @@
-import { fetchAuthSession } from "aws-amplify/auth";
+import { getAuthorizationHeader, montarUrlHttps } from "@/lib/api/client";
 
 export type ProfileData = {
   nome: string;
@@ -30,31 +30,7 @@ function getProfileEndpoint(): string {
   if (!apiUrl) {
     throw new Error("Configure VITE_PROFILE_API_URL para usar os dados do perfil.");
   }
-
-  let endpoint: URL;
-  try {
-    endpoint = new URL(apiUrl);
-  } catch {
-    throw new Error("VITE_PROFILE_API_URL deve conter uma URL HTTPS válida.");
-  }
-
-  if (endpoint.protocol !== "https:") {
-    throw new Error("A API de perfil deve usar HTTPS.");
-  }
-
-  endpoint.pathname = `${endpoint.pathname.replace(/\/+$/, "")}/profile`;
-  endpoint.search = "";
-  endpoint.hash = "";
-  return endpoint.toString();
-}
-
-async function getAuthorizationHeader(): Promise<string> {
-  const session = await fetchAuthSession();
-  const idToken = session.tokens?.idToken?.toString();
-  if (!idToken) {
-    throw new Error("Sua sessão expirou. Entre novamente para acessar seu perfil.");
-  }
-  return `Bearer ${idToken}`;
+  return montarUrlHttps(apiUrl, "VITE_PROFILE_API_URL", "profile");
 }
 
 async function parseProfileResponse(response: Response): Promise<ProfileResponse> {

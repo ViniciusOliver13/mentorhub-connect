@@ -3,9 +3,13 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowLeft, CalendarClock, CheckCircle2, Users } from "lucide-react";
+import { ArrowLeft, CalendarClock, CheckCircle2, Clock, Paperclip, Users, X } from "lucide-react";
 import { PageShell } from "@/components/AppHeader";
 import { professores } from "@/data/academihub";
+import { toast } from "sonner";
+import { useCriarProposta, usePropostas } from "@/hooks/use-academihub";
+import { formatarTamanho, TAMANHO_MAXIMO } from "@/lib/api/arquivos";
+import { formatarData } from "@/lib/datas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -30,6 +34,12 @@ import { Textarea } from "@/components/ui/textarea";
 
 // ── Schema ─────────────────────────────────────────────────────────────────
 
+const TIPOS_ANEXO = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
+
 const schemaProposta = z.object({
   tema: z
     .string()
@@ -39,7 +49,15 @@ const schemaProposta = z.object({
     .string()
     .min(30, "Escreva um resumo com pelo menos 30 caracteres.")
     .max(600, "Máximo de 600 caracteres."),
+  curso: z.string().min(5, "Informe seu curso e semestre.").max(80, "Máximo de 80 caracteres."),
   mensagem: z.string().max(400, "Máximo de 400 caracteres.").optional(),
+  anexo: z
+    .custom<File | null>((v) => v === null || (typeof File !== "undefined" && v instanceof File))
+    .refine((f) => !f || f.size <= TAMANHO_MAXIMO, "O anexo deve ter no máximo 10 MB.")
+    .refine(
+      (f) => !f || TIPOS_ANEXO.includes(f.type) || /\.(pdf|docx?)$/i.test(f.name),
+      "Envie um arquivo PDF ou Word (.doc, .docx).",
+    ),
 });
 
 type PropostaForm = z.infer<typeof schemaProposta>;
@@ -88,18 +106,36 @@ export const Route = createFileRoute("/professores/$id")({
 function PerfilProfessor() {
   const { professor } = Route.useLoaderData();
   const [aberto, setAberto] = useState(false);
-  const [enviada, setEnviada] = useState(false);
+  const criar = useCriarProposta();
+  const { data: propostas = [] } = usePropostas();
+  const doProfessor = propostas.filter((p) => p.professorId === professor.id);
+  const pendente = doProfessor.find((p) => p.estado === "aguardando");
+  const aceita = doProfessor.find((p) => p.estado === "aceita");
 
   const form = useForm<PropostaForm>({
     resolver: zodResolver(schemaProposta),
-    defaultValues: { tema: "", resumo: "", mensagem: "" },
+    defaultValues: { tema: "", resumo: "", curso: "", mensagem: "", anexo: null },
   });
 
-  function onEnviar(data: PropostaForm) {
-    void data;
-    form.reset();
-    setAberto(false);
-    setEnviada(true);
+  async function onEnviar(data: PropostaForm) {
+    try {
+      await criar.mutateAsync({
+        professorId: professor.id,
+        professor: `${professor.titulo} ${professor.nome}`,
+        curso: data.curso,
+        tema: data.tema,
+        resumo: data.resumo,
+        ...(data.mensagem ? { mensagem: data.mensagem } : {}),
+        anexo: data.anexo,
+      });
+      form.reset();
+      setAberto(false);
+      toast.success("Proposta enviada! Ela já aparece no seu painel de propostas.");
+    } catch (err) {
+      form.setError("root", {
+        message: err instanceof Error ? err.message : "Não foi possível enviar a proposta.",
+      });
+    }
   }
 
   // Limpa os erros ao fechar sem enviar
@@ -110,6 +146,7 @@ function PerfilProfessor() {
 
   return (
     <PageShell
+      somentePara="aluno"
       eyebrow={professor.area}
       titulo={`${professor.titulo} ${professor.nome}`}
       descricao={professor.instituicao}
@@ -176,12 +213,25 @@ function PerfilProfessor() {
                 {professor.orientandos} orientandos ativos
               </p>
 
-              {enviada ? (
-                <div className="flex items-start gap-2 rounded-sm border border-success/40 bg-success/10 p-3 text-sm text-success">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+              {aceita ? (
+                <div className="space-y-2 rounded-sm border border-success/40 bg-success/10 p-3 text-sm text-success">
+                  <p className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+                    <span>Orientação ativa: sua proposta foi aceita.</span>
+                  </p>
+                  <Button asChild size="sm" className="w-full">
+                    <Link to="/hub" search={{ orientacao: aceita.id }}>
+                      Abrir Hub
+                    </Link>
+                  </Button>
+                </div>
+              ) : pendente ? (
+                <div className="flex items-start gap-2 rounded-sm border border-warning/40 bg-warning/15 p-3 text-sm">
+                  <Clock className="mt-0.5 size-4 shrink-0 text-warning-foreground" />
                   <span>
-                    Proposta enviada. Acompanhe a resposta no{" "}
-                    <Link to="/propostas" className="underline">
+                    Proposta enviada em {formatarData(pendente.enviadaEm)}, aguardando resposta.
+                    Acompanhe no{" "}
+                    <Link to="/propostas" className="font-medium underline">
                       painel de propostas
                     </Link>
                     .
@@ -194,7 +244,7 @@ function PerfilProfessor() {
                       Enviar proposta
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="sm:max-w-lg">
+                  <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
                     <DialogHeader>
                       <DialogTitle className="font-display">Proposta de orientação</DialogTitle>
                       <DialogDescription>
@@ -238,6 +288,22 @@ function PerfilProfessor() {
                         />
                         <FormField
                           control={form.control}
+                          name="curso"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Curso e semestre</FormLabel>
+                              <FormControl>
+                                <Input
+                                  placeholder="Ex.: Ciência da Computação — 7º semestre"
+                                  {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
                           name="mensagem"
                           render={({ field }) => (
                             <FormItem>
@@ -256,6 +322,58 @@ function PerfilProfessor() {
                             </FormItem>
                           )}
                         />
+                        <FormField
+                          control={form.control}
+                          name="anexo"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>
+                                Anexo <span className="text-muted-foreground">(opcional)</span>
+                              </FormLabel>
+                              {field.value ? (
+                                <div className="flex items-center gap-2 rounded-sm border border-border bg-secondary/40 px-3 py-2 text-sm">
+                                  <Paperclip className="size-4 shrink-0 text-muted-foreground" />
+                                  <span className="min-w-0 flex-1 truncate">
+                                    {field.value.name}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {formatarTamanho(field.value.size)}
+                                  </span>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="size-7"
+                                    aria-label="Remover anexo"
+                                    onClick={() => field.onChange(null)}
+                                  >
+                                    <X className="size-4" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                <FormControl>
+                                  <Input
+                                    type="file"
+                                    accept=".pdf,.doc,.docx,application/pdf"
+                                    className="cursor-pointer"
+                                    onBlur={field.onBlur}
+                                    name={field.name}
+                                    onChange={(e) => field.onChange(e.target.files?.[0] ?? null)}
+                                  />
+                                </FormControl>
+                              )}
+                              <p className="text-xs text-muted-foreground">
+                                Pré-projeto, histórico ou currículo · PDF ou Word, até 10 MB.
+                              </p>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        {form.formState.errors.root ? (
+                          <p className="text-sm text-destructive" role="alert">
+                            {form.formState.errors.root.message}
+                          </p>
+                        ) : null}
                         <DialogFooter>
                           <Button
                             type="button"
@@ -264,14 +382,16 @@ function PerfilProfessor() {
                           >
                             Cancelar
                           </Button>
-                          <Button type="submit">Enviar proposta</Button>
+                          <Button type="submit" disabled={form.formState.isSubmitting}>
+                            {form.formState.isSubmitting ? "Enviando…" : "Enviar proposta"}
+                          </Button>
                         </DialogFooter>
                       </form>
                     </Form>
                   </DialogContent>
                 </Dialog>
               )}
-              {professor.vagas === 0 && !enviada ? (
+              {professor.vagas === 0 && !pendente && !aceita ? (
                 <p className="text-xs text-muted-foreground">
                   Este orientador não está aceitando propostas agora.
                 </p>

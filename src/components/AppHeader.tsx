@@ -1,21 +1,37 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { signOut } from "aws-amplify/auth";
-import { GraduationCap, LogOut } from "lucide-react";
+import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import type { Perfil } from "@/data/academihub";
 import { usePerfil } from "@/lib/perfil";
-import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
+import { NotificacoesMenu } from "@/components/NotificacoesMenu";
+import { Toaster } from "@/components/ui/sonner";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 const links = [
-  { to: "/hub", label: "Hub" },
-  { to: "/professores", label: "Professores" },
-  { to: "/propostas", label: "Propostas" },
-] as const;
+  { to: "/hub", label: "Hub", perfis: ["aluno", "professor"] },
+  { to: "/professores", label: "Professores", perfis: ["aluno"] },
+  { to: "/propostas", label: "Propostas", perfis: ["aluno", "professor"] },
+] as const satisfies readonly { to: string; label: string; perfis: readonly Perfil[] }[];
+
+const classeLink =
+  "foco-visivel rounded-sm px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground data-[status=active]:bg-secondary data-[status=active]:font-semibold data-[status=active]:text-foreground";
 
 export function AppHeader() {
-  const { perfil, setPerfil, nome, setNomeUsuario } = usePerfil();
+  const { perfil, setPerfil, nome, email, setNomeUsuario } = usePerfil();
   const navigate = useNavigate();
+  const visiveis = links.filter((l) => (l.perfis as readonly Perfil[]).includes(perfil));
+  const papel = perfil === "professor" ? "Professor" : "Aluno";
 
   async function sair() {
     try {
@@ -32,63 +48,91 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
-        <Link to="/" className="flex items-center gap-2">
+        <Link
+          to={perfil === "professor" ? "/propostas" : "/hub"}
+          className="foco-visivel flex items-center gap-2 rounded-sm"
+        >
           <BrandLogo className="size-8" />
           <span className="font-display text-lg font-bold tracking-tight">AcademiHub</span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
-          {links.map((l) => (
+        <nav aria-label="Principal" className="hidden items-center gap-1 md:flex">
+          {visiveis.map((l) => (
             <Link
               key={l.to}
               to={l.to}
-              activeOptions={{ exact: l.to === "/hub" }}
-              className="foco-visivel rounded-sm px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground data-[status=active]:bg-secondary data-[status=active]:font-semibold data-[status=active]:text-foreground"
+              activeOptions={{ exact: false, includeSearch: false }}
+              className={classeLink}
             >
               {l.label}
             </Link>
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-3">
-          <ProfileAvatar nome={nome} />
-          <div className="hidden items-center sm:flex">
-            <span className="rounded-full border border-border bg-secondary/70 px-2.5 py-1 text-xs font-medium text-foreground capitalize">
-              {perfil}
-            </span>
-          </div>
-          <div className="hidden text-right leading-tight sm:block">
-            <p className="text-xs font-medium">{nome}</p>
-            <p className="text-[11px] text-muted-foreground capitalize">{perfil}</p>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={sair}
-            className="foco-visivel gap-1.5 text-muted-foreground hover:text-foreground"
-          >
-            <LogOut className="size-4" />
-            Sair
-          </Button>
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            className="min-h-11 min-w-11 sm:hidden"
-            aria-label="Ir para Professores"
-          >
-            <Link to="/professores">
-              <GraduationCap className="size-4" />
-            </Link>
-          </Button>
+        <div className="ml-auto flex items-center gap-1.5">
+          <NotificacoesMenu />
+          <DropdownMenu>
+            <DropdownMenuTrigger className="foco-visivel flex items-center gap-2 rounded-full py-1 pr-2 pl-1 transition-colors hover:bg-secondary">
+              <ProfileAvatar nome={nome} link={false} className="size-9" />
+              <span className="hidden text-left leading-tight sm:block">
+                <span className="block max-w-40 truncate text-xs font-semibold">{nome}</span>
+                <span className="block text-[11px] text-muted-foreground">{papel}</span>
+              </span>
+              <ChevronDown className="hidden size-3.5 text-muted-foreground sm:block" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuLabel className="font-normal">
+                <span className="block truncate text-sm font-semibold">{nome}</span>
+                {email ? (
+                  <span className="block truncate text-xs text-muted-foreground">{email}</span>
+                ) : null}
+                <span className="mt-1.5 inline-flex rounded-full border border-border bg-secondary/70 px-2 py-0.5 text-[11px] font-medium">
+                  {papel}
+                </span>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link to="/perfil">
+                  <UserRound className="size-4" /> Meu perfil
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/configuracoes">
+                  <Settings className="size-4" /> Configurações
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void sair()} className="text-destructive">
+                <LogOut className="size-4" /> Sair
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
+
+      <nav
+        aria-label="Principal (celular)"
+        className="flex items-center gap-1 overflow-x-auto border-t border-border px-4 py-1.5 md:hidden"
+      >
+        {visiveis.map((l) => (
+          <Link
+            key={l.to}
+            to={l.to}
+            activeOptions={{ exact: false, includeSearch: false }}
+            className={cn(classeLink, "shrink-0")}
+          >
+            {l.label}
+          </Link>
+        ))}
+      </nav>
     </header>
   );
 }
 
 export function PageShell({
   exigirAutenticacao = true,
+  somentePara,
+  larga = false,
   eyebrow,
   titulo,
   descricao,
@@ -96,20 +140,26 @@ export function PageShell({
   children,
 }: {
   exigirAutenticacao?: boolean;
+  /** Redireciona quem não tem este papel (ex.: busca de professores só para alunos). */
+  somentePara?: Perfil;
+  larga?: boolean;
   eyebrow?: string;
   titulo: string;
   descricao?: string;
   acao?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const { carregando, autenticado } = usePerfil();
+  const { carregando, autenticado, perfil } = usePerfil();
   const navigate = useNavigate();
+  const papelErrado = Boolean(somentePara) && autenticado && !carregando && perfil !== somentePara;
 
   useEffect(() => {
     if (exigirAutenticacao && !carregando && !autenticado) {
       navigate({ to: "/" });
+    } else if (papelErrado) {
+      navigate({ to: perfil === "professor" ? "/propostas" : "/hub", replace: true });
     }
-  }, [exigirAutenticacao, carregando, autenticado, navigate]);
+  }, [exigirAutenticacao, carregando, autenticado, papelErrado, perfil, navigate]);
 
   if (exigirAutenticacao && carregando) {
     return (
@@ -122,14 +172,14 @@ export function PageShell({
     );
   }
 
-  if (exigirAutenticacao && !autenticado) {
+  if ((exigirAutenticacao && !autenticado) || papelErrado) {
     return null;
   }
 
   return (
     <div className="min-h-dvh">
       <AppHeader />
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className={cn("mx-auto px-4 py-8", larga ? "max-w-[1400px] sm:px-6" : "max-w-6xl")}>
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
           <div>
             {eyebrow ? (
@@ -146,6 +196,7 @@ export function PageShell({
         </div>
         {children}
       </main>
+      <Toaster position="top-center" closeButton />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { fetchAuthSession, getCurrentUser } from "aws-amplify/auth";
 import { Hub } from "aws-amplify/utils";
 import type { Perfil } from "@/data/academihub";
+import { aplicarTema, observarTemaDoSistema } from "@/lib/preferencias";
 
 const NOMES: Record<Perfil, string> = {
   aluno: "Aluno AcademiHub",
@@ -55,6 +56,11 @@ export function PerfilProvider({ children }: { children: ReactNode }) {
       setCarregando(false);
     }
   }
+
+  useEffect(() => {
+    aplicarTema();
+    return observarTemaDoSistema();
+  }, []);
 
   useEffect(() => {
     void carregarSessao();

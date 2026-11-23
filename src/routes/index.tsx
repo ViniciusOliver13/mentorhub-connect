@@ -22,6 +22,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Form,
@@ -547,8 +548,7 @@ function Entrada() {
                           <FormItem>
                             <FormLabel>Senha</FormLabel>
                             <FormControl>
-                              <Input
-                                type="password"
+                              <PasswordInput
                                 placeholder="••••••••"
                                 autoComplete="current-password"
                                 {...field}
@@ -616,8 +616,7 @@ function Entrada() {
                           <FormItem>
                             <FormLabel>Senha</FormLabel>
                             <FormControl>
-                              <Input
-                                type="password"
+                              <PasswordInput
                                 placeholder="Mínimo de 8 caracteres"
                                 autoComplete="new-password"
                                 {...field}
@@ -634,8 +633,7 @@ function Entrada() {
                           <FormItem>
                             <FormLabel>Confirmar senha</FormLabel>
                             <FormControl>
-                              <Input
-                                type="password"
+                              <PasswordInput
                                 placeholder="Repita a senha"
                                 autoComplete="new-password"
                                 {...field}
@@ -679,8 +677,8 @@ function Entrada() {
 
           <Card className="mt-8 bg-secondary/40">
             <CardContent className="p-4 text-xs text-muted-foreground">
-              Alunos entram no painel do Hub; professores entram no painel de propostas. É possível
-              alternar entre os dois perfis pelo cabeçalho.
+              Alunos entram no painel do Hub; professores entram no painel de propostas. O tipo de
+              conta é definido no cadastro e não pode ser trocado depois do login.
             </CardContent>
           </Card>
         </div>
