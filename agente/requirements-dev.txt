@@ -1,0 +1,4 @@
+-r src/chat/requirements.txt
+-r src/autorizador/requirements.txt
+boto3==1.44.10
+pytest==9.2.0

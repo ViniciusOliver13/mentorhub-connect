@@ -237,7 +237,7 @@ export function HubShell({
     >
       <AbasHub orientacaoId={atual.id} />
       <div className={cn("min-w-0")}>{children(atual)}</div>
-      <ChatGemini />
+      <ChatGemini orientacaoId={atual.id} />
     </PageShell>
   );
 }

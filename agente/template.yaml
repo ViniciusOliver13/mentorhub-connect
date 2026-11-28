@@ -1,0 +1,194 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  AcademiHub - agente de IA (Strands Agents + Gemini) com memória por usuário e hora certa
+  do Brasil (NTP.br), exposto por um API Gateway WebSocket para o chat do site.
+
+Parameters:
+  GeminiApiKey:
+    Type: String
+    NoEcho: true
+    Description: Chave da API do Gemini (Google AI Studio). Fica guardada no Secrets Manager.
+  GeminiModelId:
+    Type: String
+    Default: gemini-2.5-flash
+  CognitoUserPoolId:
+    Type: String
+    Description: ID do User Pool do Cognito (VITE_USER_POOL_ID do site).
+  CognitoClientId:
+    Type: String
+    Description: ID do app client do Cognito (VITE_USER_POOL_CLIENT_ID do site).
+  CognitoRegion:
+    Type: String
+    Default: us-east-1
+  NomeEstagio:
+    Type: String
+    Default: prod
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [x86_64]
+    MemorySize: 512
+    Timeout: 60
+    LoggingConfig:
+      LogFormat: JSON
+
+Resources:
+  # ── Armazenamento ──────────────────────────────────────────────────────────
+  SessoesBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  GeminiSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: Chave da API do Gemini usada pelo agente do AcademiHub
+      SecretString: !Ref GeminiApiKey
+
+  # ── Funções ────────────────────────────────────────────────────────────────
+  ChatFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/chat/
+      Handler: handler.handler
+      Description: Agente Strands (Gemini) com memória em S3 e tool de hora do NTP.br
+      Environment:
+        Variables:
+          SESSOES_BUCKET: !Ref SessoesBucket
+          SESSOES_PREFIXO: sessoes/
+          GEMINI_SECRET_ARN: !Ref GeminiSecret
+          GEMINI_MODEL_ID: !Ref GeminiModelId
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref SessoesBucket
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !Ref GeminiSecret
+        - Statement:
+            - Effect: Allow
+              Action: execute-api:ManageConnections
+              Resource: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ChatApi}/${NomeEstagio}/POST/@connections/*
+
+  AutorizadorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/autorizador/
+      Handler: autorizador.handler
+      Description: Valida o idToken do Cognito no $connect do WebSocket
+      MemorySize: 256
+      Timeout: 10
+      Environment:
+        Variables:
+          COGNITO_REGION: !Ref CognitoRegion
+          COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
+          COGNITO_CLIENT_ID: !Ref CognitoClientId
+
+  # ── API WebSocket ──────────────────────────────────────────────────────────
+  ChatApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: academihub-agente
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: $request.body.action
+
+  Autorizador:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref ChatApi
+      Name: cognito-id-token
+      AuthorizerType: REQUEST
+      IdentitySource: [route.request.querystring.token]
+      AuthorizerUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AutorizadorFunction.Arn}/invocations
+
+  ChatIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref ChatApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ChatFunction.Arn}/invocations
+
+  ConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref ChatApi
+      RouteKey: $connect
+      AuthorizationType: CUSTOM
+      AuthorizerId: !Ref Autorizador
+      Target: !Sub integrations/${ChatIntegration}
+
+  DisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref ChatApi
+      RouteKey: $disconnect
+      Target: !Sub integrations/${ChatIntegration}
+
+  ChatRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref ChatApi
+      RouteKey: chat
+      Target: !Sub integrations/${ChatIntegration}
+
+  HistoricoRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref ChatApi
+      RouteKey: historico
+      Target: !Sub integrations/${ChatIntegration}
+
+  DefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref ChatApi
+      RouteKey: $default
+      Target: !Sub integrations/${ChatIntegration}
+
+  Implantacao:
+    Type: AWS::ApiGatewayV2::Deployment
+    DependsOn: [ConnectRoute, DisconnectRoute, ChatRoute, HistoricoRoute, DefaultRoute]
+    Properties:
+      ApiId: !Ref ChatApi
+
+  Estagio:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref ChatApi
+      StageName: !Ref NomeEstagio
+      DeploymentId: !Ref Implantacao
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+
+  ChatInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ChatFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ChatApi}/*
+
+  AutorizadorInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AutorizadorFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ChatApi}/authorizers/${Autorizador}
+
+Outputs:
+  WebSocketUrl:
+    Description: Use como VITE_GEMINI_WEBSOCKET_URL no site
+    Value: !Sub wss://${ChatApi}.execute-api.${AWS::Region}.amazonaws.com/${NomeEstagio}
+  SessoesBucketName:
+    Description: Bucket com as memórias das conversas
+    Value: !Ref SessoesBucket

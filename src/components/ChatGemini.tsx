@@ -1,23 +1,17 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { fetchAuthSession } from "aws-amplify/auth";
 import {
   ArrowUp,
   BookOpenText,
   CalendarCheck,
-  ListChecks,
-  RotateCcw,
+  Clock,
+  Eraser,
   Sparkles,
   SquarePen,
   X,
   type LucideIcon,
 } from "lucide-react";
+import { enviarMensagemAgente } from "@/lib/chat-api";
 import { cn } from "@/lib/utils";
 
 interface ChatMessage {
@@ -25,16 +19,7 @@ interface ChatMessage {
   text: string;
 }
 
-type ConnectionStatus = "idle" | "connecting" | "connected" | "disconnected" | "error";
-
-function isChatResponse(data: unknown): data is { resposta: string } {
-  return (
-    typeof data === "object" &&
-    data !== null &&
-    "resposta" in data &&
-    typeof data.resposta === "string"
-  );
-}
+type ConnectionStatus = "idle" | "error";
 
 const sugestoes: { icone: LucideIcon; texto: string; pergunta: string }[] = [
   {
@@ -53,25 +38,19 @@ const sugestoes: { icone: LucideIcon; texto: string; pergunta: string }[] = [
     pergunta: "Vou colar um parágrafo do meu trabalho. Revise a clareza e a coesão:",
   },
   {
-    icone: ListChecks,
-    texto: "Montar um plano de estudo da semana",
-    pergunta: "Monte um plano de estudo para esta semana com base nas minhas entregas.",
+    icone: Clock,
+    texto: "Que horas são agora em Brasília?",
+    pergunta: "Que horas são agora em Brasília?",
   },
 ];
 
 const statusLabel: Record<ConnectionStatus, string> = {
-  idle: "Pronto",
-  connecting: "Conectando…",
-  connected: "Online",
-  disconnected: "Desconectado",
-  error: "Sem conexão",
+  idle: "Online",
+  error: "Erro na conexão",
 };
 
 const corStatus: Record<ConnectionStatus, string> = {
-  idle: "bg-muted-foreground/50",
-  connecting: "bg-warning animate-pulse",
-  connected: "bg-success",
-  disconnected: "bg-muted-foreground/50",
+  idle: "bg-success",
   error: "bg-destructive",
 };
 
@@ -90,104 +69,35 @@ function AvatarAssistente({ className }: { className?: string }) {
 }
 
 /** Conversa e painel sobrevivem à troca entre as abas do Hub (cada aba remonta o chat). */
-const memoria: { aberto: boolean; messages: ChatMessage[] } = { aberto: false, messages: [] };
+const memoria: { aberto: boolean; orientacaoId?: string | undefined; messages: ChatMessage[] } = {
+  aberto: false,
+  messages: [],
+};
 
 /**
- * Assistente Gemini como chat integrado: uma bolinha flutuante no canto da tela
- * que abre um painel de conversa. O WebSocket só conecta na primeira abertura.
+ * Assistente como chat integrado: uma bolinha flutuante no canto da tela que abre um painel
+ * de conversa. As mensagens são enviadas por HTTP ao agente Strands, que consulta a hora
+ * certa no NTP.br e mantém a sessão de cada usuário no S3.
  */
-export function ChatGemini() {
+export function ChatGemini({ orientacaoId }: { orientacaoId?: string } = {}) {
+  const mesmoHub = memoria.orientacaoId === orientacaoId;
   const [aberto, setAberto] = useState(() => memoria.aberto);
-  const [messages, setMessages] = useState<ChatMessage[]>(() => memoria.messages);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => (mesmoHub ? memoria.messages : []));
+  const orientacaoRef = useRef(orientacaoId);
+  orientacaoRef.current = orientacaoId;
   const [inputMsg, setInputMsg] = useState("");
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [aguardando, setAguardando] = useState(false);
-  const ws = useRef<WebSocket | null>(null);
   const fimRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const botaoRef = useRef<HTMLButtonElement>(null);
 
-  const conectar = useCallback(async () => {
-    ws.current?.close();
-    ws.current = null;
-    setConnectionStatus("connecting");
-    setErrorMessage(null);
-
-    const wsUrl = import.meta.env.VITE_GEMINI_WEBSOCKET_URL;
-    if (!wsUrl) {
-      setConnectionStatus("error");
-      setErrorMessage("O chat ainda não foi configurado (VITE_GEMINI_WEBSOCKET_URL).");
-      return;
-    }
-
-    try {
-      const session = await fetchAuthSession();
-      const token = session.tokens?.idToken?.toString();
-      if (!token) throw new Error("Sua sessão expirou. Entre novamente para usar o chat.");
-
-      const endpoint = new URL(wsUrl);
-      if (endpoint.protocol !== "wss:") {
-        throw new Error("A URL do chat deve usar o protocolo seguro wss://.");
-      }
-      endpoint.pathname = endpoint.pathname.replace(/\/+$/, "") || "/";
-      endpoint.searchParams.set("token", token);
-
-      const socket = new WebSocket(`${endpoint}`);
-      ws.current = socket;
-
-      socket.onopen = () => {
-        if (ws.current !== socket) return;
-        setConnectionStatus("connected");
-        setErrorMessage(null);
-      };
-      socket.onmessage = (event: MessageEvent<string>) => {
-        setAguardando(false);
-        try {
-          const data: unknown = JSON.parse(event.data);
-          if (!isChatResponse(data)) throw new Error("Resposta sem o campo esperado.");
-          setMessages((prev) => [...prev, { role: "Gemini", text: data.resposta }]);
-        } catch {
-          setErrorMessage("Não foi possível interpretar a resposta do assistente.");
-        }
-      };
-      socket.onerror = () => {
-        if (ws.current !== socket) return;
-        setAguardando(false);
-        setConnectionStatus("error");
-        setErrorMessage("Não foi possível conectar ao assistente.");
-      };
-      socket.onclose = () => {
-        if (ws.current !== socket) return;
-        ws.current = null;
-        setAguardando(false);
-        setConnectionStatus((s) => (s === "error" ? s : "disconnected"));
-      };
-    } catch (error) {
-      setConnectionStatus("error");
-      setErrorMessage(error instanceof Error ? error.message : "Falha ao conectar ao assistente.");
-    }
-  }, []);
-
   useEffect(() => {
     memoria.aberto = aberto;
+    memoria.orientacaoId = orientacaoId;
     memoria.messages = messages;
-  }, [aberto, messages]);
-
-  // Conecta na primeira vez que o painel é aberto.
-  useEffect(() => {
-    if (aberto && connectionStatus === "idle") void conectar();
-  }, [aberto, connectionStatus, conectar]);
-
-  // Fecha a conexão ao sair da página.
-  useEffect(
-    () => () => {
-      const socket = ws.current;
-      ws.current = null;
-      socket?.close();
-    },
-    [],
-  );
+  }, [aberto, orientacaoId, messages]);
 
   // Rola para a última mensagem.
   useEffect(() => {
@@ -219,20 +129,40 @@ export function ChatGemini() {
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [inputMsg]);
 
-  const podeEnviar = connectionStatus === "connected" && !aguardando;
+  const podeEnviar = !aguardando;
 
-  function enviar(texto: string) {
+  async function enviar(texto: string) {
     const pergunta = texto.trim();
-    const socket = ws.current;
-    if (!pergunta || !socket || socket.readyState !== WebSocket.OPEN || aguardando) return;
+    if (!pergunta || aguardando) return;
+
+    setMessages((prev) => [...prev, { role: "Aluno", text: pergunta }]);
+    setInputMsg("");
+    setErrorMessage(null);
+    setAguardando(true);
+    setConnectionStatus("idle");
+
     try {
-      socket.send(JSON.stringify({ action: "chat", message: pergunta }));
-      setMessages((prev) => [...prev, { role: "Aluno", text: pergunta }]);
-      setInputMsg("");
-      setErrorMessage(null);
-      setAguardando(true);
-    } catch {
-      setErrorMessage("Não foi possível enviar sua mensagem. Tente novamente.");
+      const session = await fetchAuthSession();
+      const idToken = session.tokens?.idToken?.toString();
+      if (!idToken) throw new Error("Sua sessão expirou. Entre novamente para usar o chat.");
+
+      const claims = session.tokens?.idToken?.payload as Record<string, unknown> | undefined;
+      const usuarioId =
+        (typeof claims?.["sub"] === "string" ? claims["sub"] : null) ||
+        (typeof claims?.["email"] === "string" ? claims["email"] : null) ||
+        "usuario-padrao";
+
+      const resposta = await enviarMensagemAgente({
+        mensagem: pergunta,
+        idToken,
+        usuarioId,
+      });
+      setMessages((prev) => [...prev, { role: "Gemini", text: resposta }]);
+    } catch (error) {
+      setConnectionStatus("error");
+      setErrorMessage(error instanceof Error ? error.message : "Falha ao consultar o assistente.");
+    } finally {
+      setAguardando(false);
     }
   }
 
@@ -287,11 +217,11 @@ export function ChatGemini() {
                   setMessages([]);
                   setAguardando(false);
                 }}
-                title="Nova conversa"
-                aria-label="Nova conversa"
+                title="Limpar a tela (o assistente continua lembrando da conversa)"
+                aria-label="Limpar a tela"
                 className="foco-visivel flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
               >
-                <SquarePen className="size-4" />
+                <Eraser className="size-4" />
               </button>
             ) : null}
             <button
@@ -376,26 +306,6 @@ export function ChatGemini() {
                 className="mb-2 flex items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive"
               >
                 <span className="flex-1">{errorMessage}</span>
-                {connectionStatus === "error" || connectionStatus === "disconnected" ? (
-                  <button
-                    type="button"
-                    onClick={() => void conectar()}
-                    className="foco-visivel flex shrink-0 items-center gap-1 rounded-sm font-semibold hover:underline"
-                  >
-                    <RotateCcw className="size-3" /> Tentar de novo
-                  </button>
-                ) : null}
-              </div>
-            ) : connectionStatus === "disconnected" ? (
-              <div className="mb-2 flex items-center gap-2 rounded-lg bg-secondary px-3 py-2 text-xs text-muted-foreground">
-                <span className="flex-1">A conexão com o assistente foi encerrada.</span>
-                <button
-                  type="button"
-                  onClick={() => void conectar()}
-                  className="foco-visivel flex shrink-0 items-center gap-1 rounded-sm font-semibold text-foreground hover:underline"
-                >
-                  <RotateCcw className="size-3" /> Reconectar
-                </button>
               </div>
             ) : null}
 
