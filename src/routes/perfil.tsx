@@ -1,3 +1,5 @@
+import { PerfilOrientacao } from "@/components/PerfilOrientacao";
+import { usarApiReal } from "@/lib/api/client";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Camera, LoaderCircle, Save } from "lucide-react";
@@ -319,6 +321,7 @@ function PerfilPage() {
           </CardContent>
         </Card>
       </div>
+      {perfil === "professor" && usarApiReal ? <PerfilOrientacao /> : null}
     </PageShell>
   );
 }

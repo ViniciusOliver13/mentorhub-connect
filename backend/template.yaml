@@ -21,6 +21,12 @@ Parameters:
     Type: String
     AllowedPattern: '^[A-Za-z0-9]+$'
 
+  TabelaPerfisExistente:
+    Type: String
+    Default: ""
+    AllowedPattern: '^$|^[A-Za-z0-9_.-]{3,255}$'
+    Description: Tabela de perfis com chave userId, usada para leitura de nome e biografia.
+
   LambdaRoleArn:
     Type: String
     Default: ""
@@ -29,6 +35,7 @@ Parameters:
 Conditions:
   UsarOrigemAdicional: !Not [!Equals [!Ref OrigemFrontendAdicional, ""]]
   UsarPapelExistente: !Not [!Equals [!Ref LambdaRoleArn, ""]]
+  UsarTabelaPerfis: !Not [!Equals [!Ref TabelaPerfisExistente, ""]]
   CriarPapel: !Equals [!Ref LambdaRoleArn, ""]
 
 Resources:
@@ -40,7 +47,7 @@ Resources:
           - !Ref OrigemFrontend
           - !If [UsarOrigemAdicional, !Ref OrigemFrontendAdicional, !Ref 'AWS::NoValue']
         AllowHeaders: [Authorization, Content-Type]
-        AllowMethods: [GET, POST, PATCH, DELETE, OPTIONS]
+        AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
       Auth:
         DefaultAuthorizer: Cognito
         Authorizers:
@@ -72,6 +79,12 @@ Resources:
               - Effect: Allow
                 Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
                 Resource: !GetAtt Dados.Arn
+              - !If
+                - UsarTabelaPerfis
+                - Effect: Allow
+                  Action: dynamodb:GetItem
+                  Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${TabelaPerfisExistente}'
+                - !Ref 'AWS::NoValue'
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject]
                 Resource: !Sub '${Arquivos.Arn}/uploads/*'
@@ -92,6 +105,7 @@ Resources:
           TABLE_NAME: !Ref Dados
           BUCKET_NAME: !Ref Arquivos
           USER_POOL_ID: !Ref CognitoUserPoolId
+          PROFILE_TABLE_NAME: !Ref TabelaPerfisExistente
       Role: !If [UsarPapelExistente, !Ref LambdaRoleArn, !GetAtt ApiRole.Arn]
       Events:
         Http:

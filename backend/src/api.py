@@ -114,6 +114,44 @@ def user(claims):
     }
 
 
+def professor_profile(sub, cognito_name=None):
+    legacy_table = os.environ.get("PROFILE_TABLE_NAME")
+    legacy = {}
+    if legacy_table:
+        legacy = db.Table(legacy_table).get_item(
+            Key={"userId": sub}, ProjectionExpression="nome, bio", ConsistentRead=True,
+        ).get("Item", {})
+    details = (get(f"USUARIO#{sub}", "PERFIL_PROFESSOR") or {}).get("data", {})
+    name = legacy.get("nome") or cognito_name or "Orientador cadastrado"
+    if not isinstance(name, str) or not name.strip():
+        name = "Orientador cadastrado"
+    return {
+        "titulo": "", "instituicao": "", "area": "Não informada", "linhas": [],
+        "vagas": 1, "vagasTotais": 1, "orientandos": 0, "nota": "",
+        "resumo": legacy.get("bio") or "", "publicacoes": [],
+        **details, "area": details.get("area") or "Não informada", "id": sub, "nome": name,
+        "iniciais": "".join(part[0].upper() for part in name.split()[:2]),
+    }
+
+
+def update_professor_profile(actor, body):
+    details = {
+        field: required(body, field, 0, limit)
+        for field, limit in (("titulo", 80), ("instituicao", 160), ("area", 100))
+    }
+    lines = body.get("linhas")
+    if (not isinstance(lines, list) or len(lines) > 12
+            or any(not isinstance(line, str) or not 1 <= len(line.strip()) <= 120 for line in lines)):
+        raise ApiError(400, "Informe até 12 linhas de pesquisa, com até 120 caracteres cada.")
+    slots = body.get("vagas")
+    if type(slots) is not int or not 0 <= slots <= 100:
+        raise ApiError(400, "Informe de 0 a 100 vagas.")
+    details.update(linhas=list(dict.fromkeys(line.strip() for line in lines)),
+                   vagas=slots, vagasTotais=slots)
+    table.put_item(Item={**key(f"USUARIO#{actor['sub']}", "PERFIL_PROFESSOR"), "data": details})
+    return None
+
+
 def catalog():
     options = {"UserPoolId": os.environ["USER_POOL_ID"]}
     groups = cognito.get_paginator("list_groups").paginate(**options)
@@ -128,16 +166,7 @@ def catalog():
             if not account["Enabled"] or account["UserStatus"] not in {"CONFIRMED", "EXTERNAL_PROVIDER"}:
                 continue
             attrs = {a["Name"]: a["Value"] for a in account["Attributes"]}
-            name = attrs.get("name") or "Orientador cadastrado"
-            profile = get(f"USUARIO#{attrs['sub']}", "PERFIL_PROFESSOR") or {}
-            details = profile.get("data", {})
-            yield {
-                "titulo": "", "instituicao": "", "area": "Não informada", "linhas": [],
-                "vagas": 1, "vagasTotais": 1, "orientandos": 0, "nota": "",
-                "resumo": "", "publicacoes": [],
-                **details, "id": attrs["sub"], "nome": details.get("nome") or name,
-                "iniciais": "".join(part[0].upper() for part in name.split()[:2]),
-            }
+            yield professor_profile(attrs["sub"], attrs.get("name"))
 
 
 def notify(sub, role, title, message, link):
@@ -386,6 +415,12 @@ def hub_resources(hub_id, kind, rid, method, body, actor):
 
 def dispatch(method, parts, body, actor):
     pk = f"USUARIO#{actor['sub']}"
+    if parts == ["professores", "meu-perfil"] and method in ("GET", "PUT"):
+        if actor["perfil"] != "professor":
+            raise ApiError(403, "Somente professores podem configurar o perfil de orientação.")
+        if method == "PUT":
+            return update_professor_profile(actor, body)
+        return professor_profile(actor["sub"])
     if parts == ["professores"] and method == "GET":
         return list(catalog())
     if parts == ["propostas"]:
