@@ -1,0 +1,188 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Persistencia da API de negocio do AcademiHub
+
+Parameters:
+  OrigemFrontend:
+    Type: String
+    AllowedPattern: '^https?://[^/\s]+$'
+    Description: Origem exata do site, incluindo protocolo e sem barra final.
+
+  OrigemFrontendAdicional:
+    Type: String
+    Default: ""
+    AllowedPattern: '^$|^https?://[^/\s]+$'
+    Description: Origem adicional do site, como a branch develop no Amplify.
+
+  CognitoUserPoolId:
+    Type: String
+    AllowedPattern: '^[a-z0-9-]+_[A-Za-z0-9]+$'
+  CognitoClientId:
+    Type: String
+    AllowedPattern: '^[A-Za-z0-9]+$'
+
+  LambdaRoleArn:
+    Type: String
+    Default: ""
+    Description: ARN de um papel de execução existente (opcional).
+
+Conditions:
+  UsarOrigemAdicional: !Not [!Equals [!Ref OrigemFrontendAdicional, ""]]
+  UsarPapelExistente: !Not [!Equals [!Ref LambdaRoleArn, ""]]
+  CriarPapel: !Equals [!Ref LambdaRoleArn, ""]
+
+Resources:
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref OrigemFrontend
+          - !If [UsarOrigemAdicional, !Ref OrigemFrontendAdicional, !Ref 'AWS::NoValue']
+        AllowHeaders: [Authorization, Content-Type]
+        AllowMethods: [GET, POST, PATCH, DELETE, OPTIONS]
+      Auth:
+        DefaultAuthorizer: Cognito
+        Authorizers:
+          Cognito:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPoolId}'
+              audience:
+                - !Ref CognitoClientId
+
+  ApiRole:
+    Type: AWS::IAM::Role
+    Condition: CriarPapel
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+      Policies:
+        - PolicyName: AcademiHubDados
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+                Resource: !GetAtt Dados.Arn
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub '${Arquivos.Arn}/uploads/*'
+              - Effect: Allow
+                Action: [cognito-idp:ListGroups, cognito-idp:ListUsersInGroup]
+                Resource: !Sub 'arn:${AWS::Partition}:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/${CognitoUserPoolId}'
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Runtime: python3.12
+      Handler: api.handler
+      Timeout: 28
+      MemorySize: 256
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Dados
+          BUCKET_NAME: !Ref Arquivos
+          USER_POOL_ID: !Ref CognitoUserPoolId
+      Role: !If [UsarPapelExistente, !Ref LambdaRoleArn, !GetAtt ApiRole.Arn]
+      Events:
+        Http:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /{proxy+}
+            Method: ANY
+        Preflight:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /{proxy+}
+            Method: OPTIONS
+            Auth:
+              Authorizer: NONE
+
+  Dados:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  Arquivos:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins:
+              - !Ref OrigemFrontend
+              - !If [UsarOrigemAdicional, !Ref OrigemFrontendAdicional, !Ref 'AWS::NoValue']
+            AllowedMethods: [GET, HEAD, PUT]
+            AllowedHeaders: ['*']
+            ExposedHeaders: [ETag]
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortarUploadsIncompletos
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+
+  ArquivosPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Arquivos
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ExigirTLS
+            Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt Arquivos.Arn
+              - !Sub '${Arquivos.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+Outputs:
+  NomeTabela:
+    Value: !Ref Dados
+  NomeBucket:
+    Value: !Ref Arquivos
+  ApiUrl:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.amazonaws.com'

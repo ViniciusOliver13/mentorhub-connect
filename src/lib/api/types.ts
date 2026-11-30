@@ -23,6 +23,7 @@ export type PropostaApi = {
   /** null = proposta de demonstração, visível para qualquer aluno no mock. */
   alunoEmail: string | null;
   curso: string;
+  categoria?: "TCC" | "Artigo";
   tema: string;
   resumo: string;
   mensagem?: string;
@@ -37,6 +38,7 @@ export type NovaProposta = {
   professorId: string;
   professor: string;
   curso: string;
+  categoria?: "TCC" | "Artigo";
   tema: string;
   resumo: string;
   mensagem?: string;
@@ -50,6 +52,7 @@ export type Orientacao = {
   aluno: string;
   alunoEmail: string | null;
   curso: string;
+  categoria?: "TCC" | "Artigo";
   professor: string;
   professorId: string;
   iniciadaEm: string; // ISO

@@ -30,6 +30,7 @@ export async function criarProposta(s: Sessao, dados: NovaProposta): Promise<Pro
   const corpo = {
     professorId: dados.professorId,
     curso: dados.curso,
+    ...(dados.categoria ? { categoria: dados.categoria } : {}),
     tema: dados.tema,
     resumo: dados.resumo,
     ...(dados.mensagem ? { mensagem: dados.mensagem } : {}),

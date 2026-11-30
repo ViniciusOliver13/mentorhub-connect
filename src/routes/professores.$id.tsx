@@ -1,3 +1,4 @@
+import { usarApiReal } from "@/lib/api/client";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -5,9 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowLeft, CalendarClock, CheckCircle2, Clock, Paperclip, Users, X } from "lucide-react";
 import { PageShell } from "@/components/AppHeader";
-import { professores } from "@/data/academihub";
+import { professores, type Professor } from "@/data/academihub";
 import { toast } from "sonner";
-import { useCriarProposta, usePropostas } from "@/hooks/use-academihub";
+import { useCriarProposta, useProfessores, usePropostas } from "@/hooks/use-academihub";
 import { formatarTamanho, TAMANHO_MAXIMO } from "@/lib/api/arquivos";
 import { formatarData } from "@/lib/datas";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,7 @@ const schemaProposta = z.object({
     .string()
     .min(30, "Escreva um resumo com pelo menos 30 caracteres.")
     .max(600, "Máximo de 600 caracteres."),
+  categoria: z.enum(["TCC", "Artigo"]),
   curso: z.string().min(5, "Informe seu curso e semestre.").max(80, "Máximo de 80 caracteres."),
   mensagem: z.string().max(400, "Máximo de 400 caracteres.").optional(),
   anexo: z
@@ -64,6 +66,7 @@ type PropostaForm = z.infer<typeof schemaProposta>;
 
 export const Route = createFileRoute("/professores/$id")({
   loader: ({ params }) => {
+    if (usarApiReal) return undefined;
     const professor = professores.find((p) => p.id === params.id);
     if (!professor) throw notFound();
     return { professor };
@@ -104,7 +107,28 @@ export const Route = createFileRoute("/professores/$id")({
 });
 
 function PerfilProfessor() {
-  const { professor } = Route.useLoaderData();
+  const dados = Route.useLoaderData();
+  const { id } = Route.useParams();
+  const catalogo = useProfessores();
+  const professor = dados?.professor ?? catalogo.data?.find((p) => p.id === id);
+  if (professor) return <DetalheProfessor key={professor.id} professor={professor} />;
+  return (
+    <PageShell
+      somentePara="aluno"
+      titulo={
+        catalogo.isPending
+          ? "Carregando orientador…"
+          : catalogo.isError
+            ? "Não foi possível carregar o orientador"
+            : "Orientador não encontrado"
+      }
+    >
+      <Link to="/professores">Voltar à busca</Link>
+    </PageShell>
+  );
+}
+
+function DetalheProfessor({ professor }: { professor: Professor }) {
   const [aberto, setAberto] = useState(false);
   const criar = useCriarProposta();
   const { data: propostas = [] } = usePropostas();
@@ -114,7 +138,7 @@ function PerfilProfessor() {
 
   const form = useForm<PropostaForm>({
     resolver: zodResolver(schemaProposta),
-    defaultValues: { tema: "", resumo: "", curso: "", mensagem: "", anexo: null },
+    defaultValues: { categoria: "TCC", tema: "", resumo: "", curso: "", mensagem: "", anexo: null },
   });
 
   async function onEnviar(data: PropostaForm) {
@@ -123,6 +147,7 @@ function PerfilProfessor() {
         professorId: professor.id,
         professor: `${professor.titulo} ${professor.nome}`,
         curso: data.curso,
+        categoria: data.categoria,
         tema: data.tema,
         resumo: data.resumo,
         ...(data.mensagem ? { mensagem: data.mensagem } : {}),
@@ -281,6 +306,25 @@ function PerfilProfessor() {
                                   placeholder="Pergunta de pesquisa, método pretendido e motivação."
                                   {...field}
                                 />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="categoria"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Categoria</FormLabel>
+                              <FormControl>
+                                <select
+                                  className="h-9 w-full rounded-md border bg-background px-3"
+                                  {...field}
+                                >
+                                  <option value="TCC">TCC</option>
+                                  <option value="Artigo">Artigo</option>
+                                </select>
                               </FormControl>
                               <FormMessage />
                             </FormItem>

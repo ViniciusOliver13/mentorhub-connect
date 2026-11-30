@@ -1,8 +1,9 @@
+import { useProfessores } from "@/hooks/use-academihub";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Search, Users } from "lucide-react";
 import { PageShell } from "@/components/AppHeader";
-import { AREAS, professores } from "@/data/academihub";
+import { AREAS } from "@/data/academihub";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -32,9 +33,12 @@ function BuscaProfessores() {
   const [area, setArea] = useState<string>(AREAS[0]);
   const [somenteVagas, setSomenteVagas] = useState(false);
 
+  const catalogo = useProfessores();
+  const professores = catalogo.data;
+
   const lista = useMemo(() => {
     const t = termo.trim().toLowerCase();
-    return professores.filter((p) => {
+    return (professores ?? []).filter((p) => {
       const casaTermo =
         !t ||
         p.nome.toLowerCase().includes(t) ||
@@ -44,7 +48,7 @@ function BuscaProfessores() {
       const casaVagas = !somenteVagas || p.vagas > 0;
       return casaTermo && casaArea && casaVagas;
     });
-  }, [termo, area, somenteVagas]);
+  }, [termo, area, somenteVagas, professores]);
 
   return (
     <PageShell
@@ -93,7 +97,11 @@ function BuscaProfessores() {
           </button>
         </div>
         <p className="text-xs text-muted-foreground">
-          {lista.length} {lista.length === 1 ? "orientador encontrado" : "orientadores encontrados"}
+          {catalogo.isPending
+            ? "Carregando orientadores…"
+            : catalogo.isError
+              ? "Não foi possível carregar os orientadores."
+              : `${lista.length} ${lista.length === 1 ? "orientador encontrado" : "orientadores encontrados"}`}
         </p>
       </div>
 
@@ -146,7 +154,7 @@ function BuscaProfessores() {
         ))}
       </div>
 
-      {lista.length === 0 ? (
+      {!catalogo.isPending && !catalogo.isError && lista.length === 0 ? (
         <div className="rounded-sm border border-dashed border-border p-10 text-center">
           <p className="font-display text-lg">Nenhum orientador com esses filtros</p>
           <p className="mt-1 text-sm text-muted-foreground">

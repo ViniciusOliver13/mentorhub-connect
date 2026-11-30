@@ -1,3 +1,5 @@
+import { professores, type Professor } from "@/data/academihub";
+import { request, usarApiReal } from "@/lib/api/client";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
@@ -31,6 +33,15 @@ export function avisarErro(err: unknown) {
 }
 
 // ── Propostas ─────────────────────────────────────────────────────────────
+
+export function useProfessores() {
+  const s = useSessao();
+  return useQuery({
+    queryKey: ["professores", s.email],
+    queryFn: () => (usarApiReal ? request<Professor[]>("GET", "/professores") : professores),
+    enabled: s.pronta,
+  });
+}
 
 export function usePropostas() {
   const s = useSessao();
