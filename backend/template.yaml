@@ -14,6 +14,21 @@ Parameters:
     AllowedPattern: '^$|^https?://[^/\s]+$'
     Description: Origem adicional do site, como a branch develop no Amplify.
 
+  OrigemProducao:
+    Type: String
+    Default: ""
+    AllowedPattern: '^$|^https://[^/\s]+$'
+
+  OrigemProducaoWww:
+    Type: String
+    Default: ""
+    AllowedPattern: '^$|^https://[^/\s]+$'
+
+  OrigemProducaoAmplify:
+    Type: String
+    Default: ""
+    AllowedPattern: '^$|^https://[^/\s]+$'
+
   CognitoUserPoolId:
     Type: String
     AllowedPattern: '^[a-z0-9-]+_[A-Za-z0-9]+$'
@@ -33,6 +48,9 @@ Parameters:
     Description: ARN de um papel de execução existente (opcional).
 
 Conditions:
+  UsarOrigemProducao: !Not [!Equals [!Ref OrigemProducao, ""]]
+  UsarOrigemProducaoWww: !Not [!Equals [!Ref OrigemProducaoWww, ""]]
+  UsarOrigemProducaoAmplify: !Not [!Equals [!Ref OrigemProducaoAmplify, ""]]
   UsarOrigemAdicional: !Not [!Equals [!Ref OrigemFrontendAdicional, ""]]
   UsarPapelExistente: !Not [!Equals [!Ref LambdaRoleArn, ""]]
   UsarTabelaPerfis: !Not [!Equals [!Ref TabelaPerfisExistente, ""]]
@@ -46,6 +64,9 @@ Resources:
         AllowOrigins:
           - !Ref OrigemFrontend
           - !If [UsarOrigemAdicional, !Ref OrigemFrontendAdicional, !Ref 'AWS::NoValue']
+          - !If [UsarOrigemProducao, !Ref OrigemProducao, !Ref 'AWS::NoValue']
+          - !If [UsarOrigemProducaoWww, !Ref OrigemProducaoWww, !Ref 'AWS::NoValue']
+          - !If [UsarOrigemProducaoAmplify, !Ref OrigemProducaoAmplify, !Ref 'AWS::NoValue']
         AllowHeaders: [Authorization, Content-Type]
         AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
       Auth:
@@ -165,6 +186,9 @@ Resources:
           - AllowedOrigins:
               - !Ref OrigemFrontend
               - !If [UsarOrigemAdicional, !Ref OrigemFrontendAdicional, !Ref 'AWS::NoValue']
+              - !If [UsarOrigemProducao, !Ref OrigemProducao, !Ref 'AWS::NoValue']
+              - !If [UsarOrigemProducaoWww, !Ref OrigemProducaoWww, !Ref 'AWS::NoValue']
+              - !If [UsarOrigemProducaoAmplify, !Ref OrigemProducaoAmplify, !Ref 'AWS::NoValue']
             AllowedMethods: [GET, HEAD, PUT]
             AllowedHeaders: ['*']
             ExposedHeaders: [ETag]
